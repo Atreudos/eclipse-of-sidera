@@ -25,6 +25,10 @@ const STATS_X2 := 204.0
 const STATS_SIZE := 18
 ## Alttaki işlem mesajının (TAKILDI ..., ÇANTA DOLU) en çok kaplayacağı genişlik; sığmazsa küçülür.
 const MESSAGE_MAX_W := 1000.0
+## Boş slotun silüet çizimi (çizim listesindeki ad).
+const SLOT_ART := {
+	S.HEAD: "ui_slot_head", S.CHARM: "ui_slot_charm", S.ARMOR: "ui_slot_armor", S.WRIST: "ui_slot_wrist", S.POCKET: "ui_slot_pocket", S.FEET: "ui_slot_feet",
+}
 const SLOT_LABELS := {
 	S.HEAD: "KAFA", S.CHARM: "CHARM", S.ARMOR: "ZIRH", S.WRIST: "BİLEK", S.POCKET: "CEP", S.FEET: "AYAK",
 }
@@ -315,14 +319,17 @@ func _draw() -> void:
 	if not is_open or player == null or not is_instance_valid(player):
 		return
 	draw_rect(Rect2(0.0, 0.0, _w(), _h()), Color(0.0, 0.0, 0.03, 0.74))
-	ItemView.draw_panel(self, PANEL)
-	GameFont.draw_left(self, "ENVANTER", Vector2(82.0, 62.0), 40, GameFont.YELLOW)
+	ItemView.draw_panel(self, PANEL, "ui_inv_panel")
+	if not Art.draw(self, "ui_inv_title", Rect2(70.0, 22.0, 320.0, 64.0), _t):
+		GameFont.draw_left(self, "ENVANTER", Vector2(82.0, 62.0), 40, GameFont.YELLOW)
 	_draw_doll()
 	for cap in _captions:
 		GameFont.draw_centered(self, cap["text"], cap["pos"], 14, Color(ItemView.DIM, 0.95), false)
 	for i in _cells.size():
 		var cell := _cells[i]
 		ItemView.draw_cell(self, cell["rect"], _item_of(cell), _count_of(cell), i == _cursor, _t)
+		if cell["kind"] == "slot" and _item_of(cell) == null:
+			Art.draw(self, str(SLOT_ART.get(cell["slot"], "")), (cell["rect"] as Rect2).grow(-8.0), _t, Color(1.0, 1.0, 1.0, 0.7))
 	var inv := player.inventory
 	GameFont.draw_runs_left(self, [["ÇANTA", GameFont.WHITE], ["   %d/%d" % [inv.bag.size(), Inventory.BAG_SIZE], ItemView.DIM]], Vector2(BAG_ORIGIN.x, 92.0), 24)
 	_draw_stats()
@@ -341,8 +348,9 @@ func _draw() -> void:
 ## Karakter: sprite varsa onun ilk idle karesi, yoksa oyundaki yer tutucu kutunun 3 kat büyüğü.
 func _draw_doll() -> void:
 	var c := DOLL_CENTER
-	draw_circle(c, 156.0, Color(0.22, 0.16, 0.38, 0.24))
-	draw_circle(c, 120.0, Color(0.3, 0.22, 0.5, 0.16))
+	if not Art.draw(self, "ui_inv_doll_bg", Rect2(c - Vector2(160.0, 160.0), Vector2(320.0, 320.0)), _t):
+		draw_circle(c, 156.0, Color(0.22, 0.16, 0.38, 0.24))
+		draw_circle(c, 120.0, Color(0.3, 0.22, 0.5, 0.16))
 	var drawn := false
 	var anim := player.anim
 	if anim != null and anim.has_art and anim.sprite != null and anim.sprite.sprite_frames != null:

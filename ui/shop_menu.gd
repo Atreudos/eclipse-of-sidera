@@ -259,15 +259,17 @@ func _draw() -> void:
 	if not is_open or stock == null or player == null or not is_instance_valid(player):
 		return
 	draw_rect(Rect2(0.0, 0.0, _w(), _h()), Color(0.0, 0.0, 0.03, 0.78))
-	ItemView.draw_panel(self, PANEL)
-	GameFont.draw_left(self, "DÜKKÂN", Vector2(PANEL.position.x + 34.0, PANEL.position.y + 40.0), 40, GameFont.YELLOW)
+	ItemView.draw_panel(self, PANEL, "ui_shop_panel")
+	if not Art.draw(self, "ui_shop_title", Rect2(PANEL.position.x + 20.0, PANEL.position.y + 4.0, 320.0, 64.0), _t):
+		GameFont.draw_left(self, "DÜKKÂN", Vector2(PANEL.position.x + 34.0, PANEL.position.y + 40.0), 40, GameFont.YELLOW)
 	GameFont.draw_left(self, "TÜCCAR ESKİ BİR DOSTUN GİBİ GÜLÜMSER", Vector2(PANEL.position.x + 34.0, PANEL.position.y + 70.0), 15, Color(ItemView.DIM, 0.9), false)
 	# Altın (sağ üst)
 	var gold_text := str(player.gold)
 	var gw := GameFont.width(gold_text, 30)
 	var gx := PANEL.end.x - 34.0 - gw
-	draw_circle(Vector2(gx - 26.0, PANEL.position.y + 36.0), 11.0, Color(0.55, 0.36, 0.05))
-	draw_circle(Vector2(gx - 26.0, PANEL.position.y + 36.0), 9.0, Color(1.0, 0.82, 0.2))
+	if not Art.draw(self, "ui_coin_icon", Rect2(gx - 42.0, PANEL.position.y + 20.0, 32.0, 32.0), _t):
+		draw_circle(Vector2(gx - 26.0, PANEL.position.y + 36.0), 11.0, Color(0.55, 0.36, 0.05))
+		draw_circle(Vector2(gx - 26.0, PANEL.position.y + 36.0), 9.0, Color(1.0, 0.82, 0.2))
 	GameFont.draw_left(self, gold_text, Vector2(gx, PANEL.position.y + 36.0), 30, GameFont.YELLOW)
 	for cap in _captions:
 		GameFont.draw_centered(self, cap["text"], cap["pos"], 16, Color(ItemView.DIM, 0.95), false)
@@ -292,7 +294,8 @@ func _draw_offer(i: int) -> void:
 	if o.sold:
 		draw_rect(r, Color(0.05, 0.03, 0.08, 0.7))
 		draw_rect(r, Color(0.3, 0.26, 0.38, 0.8), false, 2.0)
-		GameFont.draw_centered(self, "SATILDI", r.get_center(), 14, Color(ItemView.DIM, 0.8), false)
+		if not Art.draw(self, "ui_sold_stamp", Rect2(r.get_center() - Vector2(48.0, 20.0), Vector2(96.0, 40.0)), _t):
+			GameFont.draw_centered(self, "SATILDI", r.get_center(), 14, Color(ItemView.DIM, 0.8), false)
 		if i == _cursor:
 			var pulse := 0.65 + 0.35 * sin(_t * 7.0)
 			draw_rect(r.grow(3.0), Color(GameFont.YELLOW, pulse), false, 3.0)

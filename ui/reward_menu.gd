@@ -190,7 +190,8 @@ func _draw() -> void:
 		return
 	draw_rect(Rect2(0.0, 0.0, _w(), _h()), Color(0.0, 0.0, 0.03, 0.78))
 	ItemView.draw_panel(self, PANEL)
-	GameFont.draw_left(self, "ÖDÜL", Vector2(PANEL.position.x + 34.0, PANEL.position.y + 40.0), 40, GameFont.YELLOW)
+	if not Art.draw(self, "ui_reward_title", Rect2(PANEL.position.x + 20.0, PANEL.position.y + 2.0, 480.0, 72.0), _t):
+		GameFont.draw_left(self, "ÖDÜL", Vector2(PANEL.position.x + 34.0, PANEL.position.y + 40.0), 40, GameFont.YELLOW)
 	GameFont.draw_left(self, "GÖLGE YENİLDİ. BİRİNİ SEÇ; SEÇMEDİĞİN GÖLGE'NİN OLUR.", Vector2(PANEL.position.x + 34.0, PANEL.position.y + 70.0), 15, Color(ItemView.DIM, 0.9), false)
 	for i in _rects.size():
 		_draw_option(i)
@@ -233,8 +234,11 @@ func _draw_cost(focused: ItemData) -> void:
 	var x := PANEL.position.x + 34.0
 	var w := 740.0
 	var y := COST_TOP
-	draw_rect(Rect2(x - 12.0, y - 30.0, w + 24.0, 120.0), Color(0.2, 0.1, 0.32, 0.45))
-	draw_rect(Rect2(x - 12.0, y - 30.0, w + 24.0, 120.0), Color(ItemView.SHADOW, 0.5), false, 1.0)
+	var box := Rect2(x - 12.0, y - 30.0, w + 24.0, 120.0)
+	if not Art.draw_nine(self, "ui_reward_shadow_box", box):
+		draw_rect(box, Color(0.2, 0.1, 0.32, 0.45))
+		draw_rect(box, Color(ItemView.SHADOW, 0.5), false, 1.0)
+	Art.draw(self, "ui_umbra_icon", Rect2(box.end.x - 60.0, box.position.y + 8.0, 48.0, 48.0), _t)
 	var others: Array[ItemData] = []
 	for it in choice.items:
 		if it != focused:

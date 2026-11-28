@@ -19,7 +19,14 @@ const HEART := Color(1.0, 0.45, 0.5)
 static var active_menu: Control = null
 
 
-static func draw_panel(ci: CanvasItem, rect: Rect2) -> void:
+## Rarity -> çizim adı (kutunun üstüne binen çerçeve).
+const RARITY_FRAMES := ["ui_rarity_common", "ui_rarity_rare", "ui_rarity_epic", "ui_rarity_cursed"]
+
+
+## `art_key`: çerçeve çizimi (9 dilim; ui_inv_panel, ui_detail_panel, ui_shop_panel). Çizim yoksa kod paneli.
+static func draw_panel(ci: CanvasItem, rect: Rect2, art_key: String = "") -> void:
+	if art_key != "" and Art.draw_nine(ci, art_key, rect):
+		return
 	ci.draw_rect(rect, BG)
 	ci.draw_rect(rect, EDGE, false, 2.0)
 	ci.draw_rect(rect.grow(-5.0), Color(EDGE, 0.3), false, 1.0)
@@ -27,11 +34,15 @@ static func draw_panel(ci: CanvasItem, rect: Rect2) -> void:
 
 ## Tek eşya kutusu: dolu (rarity renkli çerçeve, simge/harf, yığın sayısı) ya da boş (slot adı soluk).
 static func draw_cell(ci: CanvasItem, rect: Rect2, item: ItemData, count: int, focused: bool, t: float, empty_label: String = "") -> void:
-	ci.draw_rect(rect, CELL_BG)
+	var cell_art := Art.draw(ci, "ui_inv_cell", rect, t, Color.WHITE, true)
+	if not cell_art:
+		ci.draw_rect(rect, CELL_BG)
 	if item != null:
 		var c := item.color()
 		ci.draw_rect(rect.grow(-3.0), Color(c, 0.1))
-		ci.draw_rect(rect, Color(c, 0.9), false, 2.0)
+		var frame_art := Art.draw(ci, RARITY_FRAMES[item.rarity], rect, t, Color.WHITE, true)
+		if not frame_art:
+			ci.draw_rect(rect, Color(c, 0.9), false, 2.0)
 		if not Art.draw(ci, item.art_name(), rect.grow(-6.0), t):
 			var tex := item.icon()
 			if tex != null:
@@ -47,18 +58,20 @@ static func draw_cell(ci: CanvasItem, rect: Rect2, item: ItemData, count: int, f
 			ci.draw_rect(Rect2(rect.position + Vector2(3.0, 3.0), Vector2(bw + 8.0, 17.0)), Color(0.04, 0.02, 0.07, 0.85))
 			GameFont.draw_left(ci, item.badge, rect.position + Vector2(7.0, 12.0), 14, GameFont.YELLOW)
 	else:
-		ci.draw_rect(rect, CELL_EDGE, false, 2.0)
+		if not cell_art:
+			ci.draw_rect(rect, CELL_EDGE, false, 2.0)
 		if empty_label != "":
 			GameFont.draw_centered(ci, empty_label, rect.get_center(), 13, Color(DIM, 0.75), false)
 	if focused:
-		var pulse := 0.65 + 0.35 * sin(t * 7.0)
-		ci.draw_rect(rect.grow(3.0), Color(GameFont.YELLOW, pulse), false, 3.0)
+		if not Art.draw(ci, "ui_inv_cursor", rect.grow(6.0), t):
+			var pulse := 0.65 + 0.35 * sin(t * 7.0)
+			ci.draw_rect(rect.grow(3.0), Color(GameFont.YELLOW, pulse), false, 3.0)
 
 
 ## Ayrıntı paneli: ad, nadirlik + slot, açıklama, "Gölge alırsa", etiketler, fiyat. `item` null ise `empty_text` yazılır.
 ## `price_override` >= 0 ise fiyat satırında eşyanın kendi fiyatı yerine o yazılır (dükkânda kata göre fiyat).
 static func draw_detail(ci: CanvasItem, rect: Rect2, item: ItemData, empty_text: String = "", price_override: int = -1) -> void:
-	draw_panel(ci, rect)
+	draw_panel(ci, rect, "ui_detail_panel")
 	var x := rect.position.x + 18.0
 	var w := rect.size.x - 36.0
 	var y := rect.position.y + 30.0
