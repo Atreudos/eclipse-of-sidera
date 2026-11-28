@@ -205,7 +205,7 @@ func _draw_victory(w: float, h: float) -> void:
 	draw_set_transform(Vector2(w * 0.5, h * 0.26), 0.0, Vector2(s, s))
 	GameFont.draw_centered(self, "ZAFER", Vector2.ZERO, 120, Color(GameFont.YELLOW, k))
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-	GameFont.draw_centered(self, "GÖLGE YENİLDİ. TUTULMA SONA ERDİ.", Vector2(w * 0.5, h * 0.26 + 104.0), 26, Color(GameFont.WHITE, k * 0.9))
+	GameFont.draw_centered(self, victory_line(int(Story.get_flag("dopamin", 0))), Vector2(w * 0.5, h * 0.26 + 104.0), 26, Color(GameFont.WHITE, k * 0.9))
 	_draw_summary_rows(w, h * 0.5, _victory_t - 0.5, false)
 	var blink := 0.65 + 0.35 * sin(_t * 4.0)
 	var k_hint := clampf((_victory_t - 1.4) / 0.3, 0.0, 1.0)
@@ -231,6 +231,9 @@ func _draw_summary_rows(w: float, y0: float, t: float, show_reached: bool) -> vo
 	rows.append([["ÖLDÜRÜLEN ", GameFont.WHITE], [str(int(summary.get("kills", 0))), GameFont.YELLOW]])
 	rows.append([["EN İYİ KOMBO ", GameFont.WHITE], [str(int(summary.get("best_combo", 0))), GameFont.YELLOW]])
 	rows.append([["SÜRE ", GameFont.WHITE], [format_time(float(summary.get("time", 0.0))), GameFont.YELLOW]])
+	var dop := int(Story.get_flag("dopamin", 0))
+	if dop > 0:
+		rows.append([["DOPAMİN ", GameFont.WHITE], [str(dop), Color(1.0, 0.55, 0.8)]])
 	var panel_k := clampf((t + 0.2) / 0.3, 0.0, 1.0)
 	Art.draw_nine(self, "ui_summary_panel", Rect2(w * 0.5 - 270.0, y0 - 38.0, 540.0, 46.0 * float(rows.size()) + 30.0), 0.0, Color(1.0, 1.0, 1.0, panel_k))
 	for i in rows.size():
@@ -254,6 +257,15 @@ func _draw_death(w: float, h: float) -> void:
 	var k_hint := clampf((_dead_t - 0.9) / 0.3, 0.0, 1.0)
 	GameFont.draw_runs_centered(self, [["R", GameFont.YELLOW], ["  YENİDEN BAŞLA", GameFont.WHITE]], Vector2(w * 0.5, h * 0.82), 28, k_hint * blink)
 	GameFont.draw_runs_centered(self, [["M", GameFont.YELLOW], ["  ANA MENÜ", GameFont.WHITE]], Vector2(w * 0.5, h * 0.82 + 42.0), 28, k_hint * 0.85)
+
+
+## Zafer altyazısı: toplanan dopamine göre değişir (hikâyedeki esprili anları ne kadar yakaladığın).
+static func victory_line(dopamin: int) -> String:
+	if dopamin >= 40:
+		return "GÖLGE YENİLDİ. TUTULMA SONA ERDİ. KULEDE GÜLMEYİ BİLE ÖĞRENDİN."
+	if dopamin >= 15:
+		return "GÖLGE YENİLDİ. TUTULMA SONA ERDİ. YOL BOYU BİRAZ EĞLENDİN."
+	return "GÖLGE YENİLDİ. TUTULMA SONA ERDİ."
 
 
 ## 83.4 -> "1:23"

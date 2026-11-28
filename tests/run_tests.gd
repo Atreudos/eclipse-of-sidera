@@ -10044,6 +10044,7 @@ func _test_new_events() -> void:
 	DustFx.puff(_world, Vector2(100.0, 600.0), 1.0, 0.5)
 	ConfettiFx.burst(_world, Vector2(200.0, 500.0))
 	check(_world.get_child_count() == before + 2, "toz ve konfeti düğümü eklendi")
+	check(RunOverlay.victory_line(0) != RunOverlay.victory_line(20) and RunOverlay.victory_line(20) != RunOverlay.victory_line(50), "zafer altyazısı dopamine göre değişir")
 	# Geliştirici kısayolu: kalan dalgalar iptal edilir
 	var ar := Room.new()
 	ar.waves = [[null], [null], [null]]
