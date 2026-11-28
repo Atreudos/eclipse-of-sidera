@@ -227,6 +227,11 @@ func _move_cursor(dir: Vector2) -> void:
 
 # ---------------------------------------------------------------- işlem
 
+## Satın alma başarılı / reddedildi (tüccar animasyonları için).
+signal bought
+signal denied
+
+
 ## İmlecin üstündeki teklifi satın alır. Başarılıysa true.
 func buy_cursor() -> bool:
 	if not is_open or stock == null or player == null:
@@ -239,6 +244,7 @@ func buy_cursor() -> bool:
 	if reason != "":
 		_say(reason, false)
 		Sfx.play("ui_deny", -4.0)
+		denied.emit()
 		return false
 	if offer.is_weapon():
 		if offer.weapon_kind == ShopStock.WEAPON_UPGRADE:
@@ -250,6 +256,7 @@ func buy_cursor() -> bool:
 	Sfx.play("coin", -2.0)
 	if not offer.item.is_food():
 		Sfx.play("equip", -3.0)
+	bought.emit()
 	return true
 
 

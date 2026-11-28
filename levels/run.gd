@@ -1042,6 +1042,7 @@ func descend() -> bool:
 	_trans = Trans.OUT
 	_trans_t = 0.0
 	player.input_locked = true
+	player.play_oneshot("ascend", FADE_OUT_TIME)
 	return true
 
 
@@ -1065,6 +1066,8 @@ func _tick_transition(delta: float) -> void:
 			if _trans_t >= CARD_TIME:
 				_trans = Trans.IN
 				_trans_t = 0.0
+				if player != null and is_instance_valid(player):
+					player.play_oneshot("appear", 0.6)
 		Trans.IN:
 			hud.set_fade(1.0 - clampf(_trans_t / FADE_IN_TIME, 0.0, 1.0))
 			hud.set_card("KAT %d" % current_floor(), StoryFloors.floor_title(current_floor()) if floors_enabled else "", 1.0 - clampf(_trans_t / (FADE_IN_TIME * 0.5), 0.0, 1.0))

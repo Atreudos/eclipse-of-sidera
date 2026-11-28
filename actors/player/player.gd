@@ -115,6 +115,13 @@ const ANIM_SPEC := {
 	"parry_fail": {"fps": 10.0, "loop": false, "fallback": "idle"},
 	"hurt": {"fps": 12.0, "loop": false, "fallback": "idle"},
 	"death": {"fps": 10.0, "loop": false, "fallback": "hurt"},
+	# Tek seferlik süs animasyonları: çizim yoksa hiç oynatılmaz (play_oneshot yoksa sessizce geçer).
+	"double_jump": {"fps": 14.0, "loop": false, "fallback": "jump"},
+	"land": {"fps": 18.0, "loop": false, "fallback": "idle"},
+	"eat": {"fps": 10.0, "loop": false, "fallback": "idle"},
+	"interact": {"fps": 10.0, "loop": false, "fallback": "idle"},
+	"appear": {"fps": 10.0, "loop": false, "fallback": "idle"},
+	"ascend": {"fps": 10.0, "loop": false, "fallback": "idle"},
 }
 
 var intent := Intent.new()
@@ -179,6 +186,8 @@ var _attack_next := 0
 var _queued_slot := -1
 ## Kombonun silahı ve o silahın (seviyesine göre ölçeklenmiş) vuruş listesi.
 var _combo_weapon := ""
+var _oneshot := ""
+var _oneshot_t := 0.0
 var _combo_list: Array[Dictionary] = []
 var _combo_window_t := 0.0
 ## Menzilli silahların kalan soğuma süresi ve ilk değeri (silah kimliğine göre: silahı slottan çıkarıp geri takmak soğumayı atlatmaz).
@@ -306,6 +315,8 @@ func _on_landed(speed: float) -> void:
 	Sfx.play("land", -11.0 + 7.0 * k, 1.0, 0.05)
 	RingFx.spawn(get_parent(), Vector2(global_position.x, feet_y() - 2.0), Color(1.0, 1.0, 1.0, 0.22 + 0.2 * k), 5.0, 18.0 + 24.0 * k, 0.2)
 	DustFx.puff(get_parent(), Vector2(global_position.x, feet_y() - 2.0), 0.0, 0.3 + 0.7 * k, Color(0.85, 0.82, 0.78, 0.55), "fx_dust_land")
+	if k > 0.0:
+		play_oneshot("land", 0.15)
 	landed.emit(speed)
 
 
@@ -392,6 +403,16 @@ func pick_animation() -> String:
 			return "hurt"
 		State.DEAD:
 			return "death"
+	if _oneshot_t > 0.0 and anim.has_anim(_oneshot):
+		var ok := true
+		if _oneshot == "land":
+			ok = is_on_floor() and absf(intent.move_x) < 0.05
+		elif _oneshot == "double_jump":
+			ok = not is_on_floor()
+		else:
+			ok = absf(velocity.x) < 30.0
+		if ok:
+			return _oneshot
 	if _wall_sliding:
 		return "wall_slide"
 	if _wall_lock > WALL_LOCK_TIME * 0.5 and not is_on_floor():
@@ -403,7 +424,17 @@ func pick_animation() -> String:
 	return "idle"
 
 
+## Tek seferlik süs animasyonu ("land", "double_jump", "eat", "interact", "appear", "ascend"): `dur` sn sürer; çizimi yoksa hiçbir şey olmaz.
+func play_oneshot(clip: String, dur: float) -> void:
+	if not anim.has_anim(clip):
+		return
+	_oneshot = clip
+	_oneshot_t = dur
+	anim.trigger(clip, dur)
+
+
 func _tick_timers(delta: float) -> void:
+	_oneshot_t = maxf(_oneshot_t - delta, 0.0)
 	invulnerable_t = maxf(invulnerable_t - delta, 0.0)
 	free_dash_t = maxf(free_dash_t - delta, 0.0)
 	_tick_statuses(delta)
@@ -477,6 +508,7 @@ func _handle_jump() -> void:
 		elif _air_jumps_left > 0:
 			_air_jumps_left -= 1
 			_do_jump()
+			play_oneshot("double_jump", 0.3)
 			jumped.emit(true)
 	if not intent.jump_held and velocity.y < 0.0 and not _jump_cut_done:
 		velocity.y *= stats.value("jump_cut")

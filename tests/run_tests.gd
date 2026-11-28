@@ -175,6 +175,7 @@ func _run_all() -> void:
 		"etkilesim_hakemi": _test_interact_arbiter,
 		"olay_cizelgesi": _test_story_schedule,
 		"yeni_olaylar": _test_new_events,
+		"cizim_kancalari": _test_art_hooks,
 		"konusma_dugumleri": _test_dialogue_nodes,
 		"parkur_ogeleri": _test_parkour_parts,
 		"ara_oda_gecis": _test_side_room_travel,
@@ -10057,3 +10058,45 @@ func _test_new_events() -> void:
 	p.queue_free()
 	Story.reset_fallback()
 	Chest.opened_ids = {}
+
+
+## Çizim kancaları: çizim yokken hiçbir şey eklenmez/oynamaz; sahte bir doku verilince ArtFx devreye girer.
+func _test_art_hooks() -> void:
+	await _new_world("Çizim kancaları: çizim yoksa görünüm aynı, varsa efekt oynar")
+	Art.reset()
+	var img := Image.create(64, 64, false, Image.FORMAT_RGBA8)
+	img.fill(Color(1.0, 0.0, 1.0, 1.0))
+	var tex := ImageTexture.create_from_image(img)
+	var p := _spawn_player(300.0)
+	await _frames(2)
+	# Çizim yok
+	check(ArtFx.play(_world, "fx_hit_spark", Vector2(100.0, 100.0)) == null, "çizim yokken ArtFx düğüm eklemez")
+	var before := _world.get_child_count()
+	DustFx.puff(_world, Vector2(100.0, 600.0), 1.0, 0.5, Color.WHITE, "fx_dust_dash")
+	check(_world.get_child_count() == before + 1, "toz çizimi yokken parçacık tozu çıkar")
+	p.play_oneshot("land", 0.15)
+	check(p._oneshot_t == 0.0, "çizimi olmayan tek seferlik animasyon oynamaz")
+	var hud_art := HudArt.new()
+	_world.add_child(hud_art)
+	hud_art.pulse("ui_heart_break", 0)
+	check(hud_art._events.is_empty(), "kalp kırılma çizimi yokken olay eklenmez")
+	# Çizim var (sahte doku)
+	Art.override["fx_hit_spark"] = tex
+	Art.override["fx_dust_dash"] = tex
+	Art.override["ui_heart_break"] = tex
+	var fx := ArtFx.play(_world, "fx_hit_spark", Vector2(100.0, 100.0), {"rot": 0.5, "flip": true})
+	check(fx != null and fx.life > 0.0 and fx.scale.x < 0.0, "çizim varken ArtFx oynar (aynalı)")
+	var count := _world.get_child_count()
+	DustFx.puff(_world, Vector2(100.0, 600.0), 1.0, 0.5, Color.WHITE, "fx_dust_dash")
+	check(_world.get_child_count() == count + 1 and not (_world.get_child(_world.get_child_count() - 1) is CPUParticles2D), "toz çizimi varken parçacık yerine ArtFx")
+	hud_art.pulse("ui_heart_break", 1)
+	check(hud_art._events.size() == 1, "kalp kırılma çizimi varken olay eklenir")
+	await _frames(60)
+	check(not is_instance_valid(fx), "ArtFx süresi bitince kendini siler")
+	# Işık çubuğu kısmi çizim hatasız
+	var ctl := Control.new()
+	_world.add_child(ctl)
+	check(Art.has("ui_heart_break") and Art.frame_count("ui_heart_break") == 1, "sahte doku tek kare")
+	Art.reset()
+	check(not Art.has("fx_hit_spark"), "Art.reset geçici dokuları temizler")
+	p.queue_free()

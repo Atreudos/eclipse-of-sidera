@@ -16,6 +16,7 @@ func _ready() -> void:
 	EventBus.healed.connect(_on_healed)
 	EventBus.item_acquired.connect(_on_item)
 	EventBus.item_purchased.connect(_on_purchased)
+	EventBus.food_eaten.connect(_on_food)
 
 
 func _exit_tree() -> void:
@@ -23,7 +24,7 @@ func _exit_tree() -> void:
 		_player.attack_started.disconnect(_on_attack)
 	var pairs: Array = [
 		[EventBus.parry_success, _on_parry], [EventBus.parry_started, _on_parry_started], [EventBus.enemy_died, _on_enemy_died],
-		[EventBus.healed, _on_healed], [EventBus.item_acquired, _on_item], [EventBus.item_purchased, _on_purchased],
+		[EventBus.healed, _on_healed], [EventBus.item_acquired, _on_item], [EventBus.item_purchased, _on_purchased], [EventBus.food_eaten, _on_food],
 	]
 	for pair in pairs:
 		var sig: Signal = pair[0]
@@ -89,10 +90,18 @@ func _on_purchased(actor: Node, _item: ItemData, _price: int) -> void:
 	_item_burst(actor)
 
 
+## Yemek yenince Sidera "eat" animasyonunu oynar (çizimi varsa).
+func _on_food(actor: Node, _item: ItemData, _healed: int, _overflow: int) -> void:
+	var p := actor as Player
+	if p != null and is_instance_valid(p):
+		p.play_oneshot("eat", 0.6)
+
+
 func _item_burst(actor: Node) -> void:
 	var p := actor as Player
 	if p == null or not is_instance_valid(p):
 		return
+	p.play_oneshot("interact", 0.4)
 	ArtFx.play(p.get_parent(), "fx_item_pickup", p.global_position, {"follow": p})
 
 

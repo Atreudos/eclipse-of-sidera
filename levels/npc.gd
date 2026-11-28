@@ -57,7 +57,11 @@ func _process(delta: float) -> void:
 
 func _draw() -> void:
 	var breathe := 1.5 * sin(_t * 1.8)
-	if not Art.draw(self, "npc_%s_idle" % npc_id, Rect2(-64.0, -128.0, 128.0, 128.0), _t):
+	# Konuşma açıkken (yakındaysa) varsa "talk" çizimi (Mira'da var); yoksa "idle".
+	var talk_file := "npc_%s_talk" % npc_id
+	if in_range and ItemView.active_menu is DialogueMenu and Art.draw(self, talk_file, Rect2(-64.0, -128.0, 128.0, 128.0), _t):
+		pass
+	elif not Art.draw(self, "npc_%s_idle" % npc_id, Rect2(-64.0, -128.0, 128.0, 128.0), _t):
 		var body := PackedVector2Array([Vector2(-26, 0), Vector2(26, 0), Vector2(18, -84 + breathe), Vector2(0, -108 + breathe), Vector2(-18, -84 + breathe)])
 		draw_colored_polygon(body, tint.darkened(0.55))
 		draw_polyline(body + PackedVector2Array([body[0]]), tint, 2.0)

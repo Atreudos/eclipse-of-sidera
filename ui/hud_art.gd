@@ -9,6 +9,13 @@ var hearts: Array[String] = []
 var pips: Array[String] = []
 
 var _t := 0.0
+var _events: Array = []
+
+
+## Kalp kırılma / dolma animasyonu (ui_heart_break, ui_heart_gain; 48x48): `idx`. kalbin üstünde kısa süre oynar. Çizim yoksa bir şey olmaz.
+func pulse(file: String, idx: int) -> void:
+	if Art.has(file):
+		_events.append({"file": file, "idx": idx, "age": 0.0})
 
 
 func _ready() -> void:
@@ -18,6 +25,13 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	_t += delta
+	var i := _events.size() - 1
+	while i >= 0:
+		var ev: Dictionary = _events[i]
+		ev["age"] = float(ev["age"]) + delta
+		if float(ev["age"]) > 0.4:
+			_events.remove_at(i)
+		i -= 1
 	queue_redraw()
 
 
@@ -27,6 +41,10 @@ func _draw() -> void:
 		if f != "":
 			# 32x32 çizim, 26x26'lık kalp yuvasının ortasına oturur.
 			Art.draw(self, f, Rect2(24.0 + float(i) * 34.0 - 3.0, 22.0 - 3.0, 32.0, 32.0), _t + float(i) * 0.13)
+	for ev in _events:
+		var d: Dictionary = ev
+		var hx := 24.0 + float(int(d["idx"])) * 34.0 - 11.0
+		Art.draw(self, str(d["file"]), Rect2(hx, 22.0 - 11.0, 48.0, 48.0), float(d["age"]))
 	for i in pips.size():
 		var f := pips[i]
 		if f != "":

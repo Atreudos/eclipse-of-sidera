@@ -21,6 +21,12 @@ var in_range := false
 
 var _t := 0.0
 var _player: Player
+## Tüccar animasyonu: "idle" / "talk" döngülü, "buy" / "deny" / "greet" tek seferlik (çizim yoksa hiç oynamaz).
+var _clip := "idle"
+var _clip_t := 0.0
+var _once_left := 0.0
+var _greeted := false
+var _menu: ShopMenu = null
 
 
 func _ready() -> void:
@@ -50,8 +56,43 @@ func _on_interacted() -> void:
 		requested.emit(self)
 
 
+## Tüccarın tek seferlik animasyonu (buy / deny / greet); çizimi yoksa sessizce geçer.
+func play_once(clip: String) -> void:
+	var file := "merchant_" + clip
+	if not Art.has(file):
+		return
+	_clip = clip
+	_clip_t = 0.0
+	_once_left = float(ArtManifest.find(file).get("dur", 0.5))
+
+
+func _tick_merchant(delta: float) -> void:
+	_clip_t += delta
+	var menu := ItemView.active_menu as ShopMenu
+	if menu != null and menu != _menu:
+		_menu = menu
+		menu.bought.connect(func() -> void: play_once("buy"))
+		menu.denied.connect(func() -> void: play_once("deny"))
+	if _once_left > 0.0:
+		_once_left -= delta
+		if _once_left <= 0.0:
+			_clip = "idle"
+			_clip_t = 0.0
+		return
+	var want := "talk" if menu != null and in_range and Art.has("merchant_talk") else "idle"
+	if want != _clip:
+		_clip = want
+		_clip_t = 0.0
+	if in_range and not _greeted:
+		_greeted = true
+		play_once("greet")
+	elif not in_range:
+		_greeted = false
+
+
 func _process(delta: float) -> void:
 	_t += delta
+	_tick_merchant(delta)
 	if _player == null or not is_instance_valid(_player):
 		_hook_player()
 	in_range = false
@@ -97,7 +138,9 @@ func _draw_counter() -> void:
 func _draw_merchant() -> void:
 	var feet := Vector2(MERCHANT_X, 0.0)
 	var breathe := 1.5 * sin(_t * 1.8)
-	if Art.draw(self, "merchant_idle", Rect2(feet.x - 64.0, -128.0, 128.0, 128.0), _t):
+	if Art.draw(self, "merchant_" + _clip, Rect2(feet.x - 64.0, -128.0, 128.0, 128.0), _clip_t if _clip != "idle" else _t):
+		return
+	if _clip != "idle" and Art.draw(self, "merchant_idle", Rect2(feet.x - 64.0, -128.0, 128.0, 128.0), _t):
 		return
 	# Pelerinli, kukuletalı siluet
 	var robe := PackedVector2Array([

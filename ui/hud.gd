@@ -39,6 +39,7 @@ var pause_menu: PauseMenu
 
 ## Kalp / dash çizim katmanı (çizim gelince renk kutularının yerine geçer).
 var hud_art: HudArt
+var _last_health := -1
 var _hearts: Array[ColorRect] = []
 var _pips: Array[ColorRect] = []
 var _pip_fills: Array[ColorRect] = []
@@ -240,6 +241,12 @@ func _process(_delta: float) -> void:
 			_hearts[i].color = Color(0.35, 0.68, 1.0)
 		else:
 			_hearts[i].visible = false
+	if _last_health >= 0 and player.health != _last_health:
+		var lo := mini(player.health, _last_health)
+		var hi := maxi(player.health, _last_health)
+		for hi_idx in range(lo, mini(hi, _hearts.size())):
+			hud_art.pulse("ui_heart_break" if player.health < _last_health else "ui_heart_gain", hi_idx)
+	_last_health = player.health
 	var heart_files: Array[String] = []
 	for i in _hearts.size():
 		var hf := ""
