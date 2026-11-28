@@ -85,6 +85,7 @@ func _draw() -> void:
 	var h := _h()
 	if room_number > 0:
 		var cx := w - MARGIN_RIGHT
+		Art.draw(self, "ui_room_banner", Rect2(cx - 120.0, 6.0, 240.0, 72.0), 0.0, Color.WHITE, true)
 		var wave_y := 84.0
 		if floor_number > 0:
 			GameFont.draw_runs_centered(self, [["KAT ", GameFont.WHITE], [str(floor_number), GameFont.YELLOW]], Vector2(cx, 44.0), 38)
@@ -110,7 +111,9 @@ func _draw() -> void:
 	if victory and not dead:
 		_draw_victory(w, h)
 	if fade > 0.0:
-		draw_rect(Rect2(0.0, 0.0, w, h), Color(0.0, 0.0, 0.0, clampf(fade, 0.0, 1.0)))
+		# ui_transition_wipe çizimi varsa kare, kararma oranına göre seçilir (kapanırken ileri, açılırken geri); tam karardıysa düz siyah.
+		if fade >= 0.999 or not Art.draw(self, "ui_transition_wipe", Rect2(0.0, 0.0, w, h), clampf(fade, 0.0, 1.0) * 0.8, Color.WHITE, true):
+			draw_rect(Rect2(0.0, 0.0, w, h), Color(0.0, 0.0, 0.0, clampf(fade, 0.0, 1.0)))
 	if card_k > 0.0 and card_title != "":
 		_draw_card(w, h)
 
@@ -123,15 +126,21 @@ func _draw_hud_extras(w: float, h: float) -> void:
 		if floor_number > 0:
 			gy = 158.0 if has_wave_line else 128.0
 		var gx := w - MARGIN_RIGHT
-		draw_circle(Vector2(gx - 62.0, gy), 9.0, Color(0.55, 0.36, 0.05))
-		draw_circle(Vector2(gx - 62.0, gy), 7.5, Color(1.0, 0.82, 0.2))
+		var coin_t := float(Time.get_ticks_msec()) / 1000.0
+		if not Art.draw(self, "ui_coin_icon", Rect2(gx - 76.0, gy - 14.0, 28.0, 28.0), coin_t):
+			draw_circle(Vector2(gx - 62.0, gy), 9.0, Color(0.55, 0.36, 0.05))
+			draw_circle(Vector2(gx - 62.0, gy), 7.5, Color(1.0, 0.82, 0.2))
 		GameFont.draw_runs_centered(self, [[str(gold), GameFont.YELLOW]], Vector2(gx + 6.0, gy), 26)
 	if time_stop_k > 0.0:
 		var bw := 260.0
 		var bx := w * 0.5 - bw * 0.5
 		GameFont.draw_runs_centered(self, [["ZAMAN DURDU", Color(0.75, 0.92, 1.0)]], Vector2(w * 0.5, 62.0), 24)
-		draw_rect(Rect2(bx, 80.0, bw, 6.0), Color(0.05, 0.08, 0.2, 0.7))
-		draw_rect(Rect2(bx, 80.0, bw * time_stop_k, 6.0), Color(0.75, 0.92, 1.0))
+		if Art.has("ui_timestop_bar_bg") and Art.has("ui_timestop_bar_fill"):
+			Art.draw(self, "ui_timestop_bar_bg", Rect2(w * 0.5 - 140.0, 75.0, 280.0, 16.0), 0.0, Color.WHITE, true)
+			Art.draw_partial(self, "ui_timestop_bar_fill", Rect2(w * 0.5 - 136.0, 79.0, 272.0, 8.0), time_stop_k)
+		else:
+			draw_rect(Rect2(bx, 80.0, bw, 6.0), Color(0.05, 0.08, 0.2, 0.7))
+			draw_rect(Rect2(bx, 80.0, bw * time_stop_k, 6.0), Color(0.75, 0.92, 1.0))
 	var sy := 150.0
 	for line in statuses:
 		GameFont.draw_left(self, line, Vector2(24.0, sy), 18, GameFont.WHITE)
@@ -153,6 +162,9 @@ func _draw_go_hint(w: float, h: float) -> void:
 	var pulse := 0.5 + 0.5 * sin(_t * 5.0)
 	var cy := h * 0.5
 	var base_x := w - 86.0
+	if Art.draw(self, "ui_go_arrow", Rect2(w - 110.0, cy - 32.0, 64.0, 64.0), _t):
+		GameFont.draw_centered(self, "İLERLE", Vector2(w - 78.0, cy - 52.0 - 4.0 * pulse), 26, Color(GameFont.YELLOW, 0.75 + 0.25 * pulse))
+		return
 	for i in 3:
 		var phase := sin(_t * 6.0 - float(i) * 0.9)
 		var a := 0.2 + 0.8 * maxf(phase, 0.0)
@@ -178,6 +190,7 @@ func _draw_card(w: float, h: float) -> void:
 	var a := clampf(card_k, 0.0, 1.0)
 	var pop := lerpf(0.9, 1.0, 1.0 - pow(1.0 - a, 3.0))
 	draw_set_transform(Vector2(w * 0.5, h * 0.44), 0.0, Vector2(pop, pop))
+	Art.draw(self, "ui_floor_title_card", Rect2(-320.0, -80.0, 640.0, 160.0), a * 1.2, Color(1.0, 1.0, 1.0, a), true)
 	GameFont.draw_centered(self, card_title, Vector2.ZERO, 120, Color(GameFont.YELLOW, a))
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	if card_sub != "":
@@ -218,6 +231,8 @@ func _draw_summary_rows(w: float, y0: float, t: float, show_reached: bool) -> vo
 	rows.append([["ÖLDÜRÜLEN ", GameFont.WHITE], [str(int(summary.get("kills", 0))), GameFont.YELLOW]])
 	rows.append([["EN İYİ KOMBO ", GameFont.WHITE], [str(int(summary.get("best_combo", 0))), GameFont.YELLOW]])
 	rows.append([["SÜRE ", GameFont.WHITE], [format_time(float(summary.get("time", 0.0))), GameFont.YELLOW]])
+	var panel_k := clampf((t + 0.2) / 0.3, 0.0, 1.0)
+	Art.draw_nine(self, "ui_summary_panel", Rect2(w * 0.5 - 270.0, y0 - 38.0, 540.0, 46.0 * float(rows.size()) + 30.0), 0.0, Color(1.0, 1.0, 1.0, panel_k))
 	for i in rows.size():
 		var row_k := clampf((t - 0.1 * float(i)) / 0.25, 0.0, 1.0)
 		GameFont.draw_runs_centered(self, rows[i], Vector2(w * 0.5, y0 + 46.0 * float(i)), 30, row_k)
@@ -225,12 +240,14 @@ func _draw_summary_rows(w: float, y0: float, t: float, show_reached: bool) -> vo
 
 func _draw_death(w: float, h: float) -> void:
 	var k := clampf(_dead_t / 0.6, 0.0, 1.0)
-	draw_rect(Rect2(0.0, 0.0, w, h), Color(0.03, 0.01, 0.06, 0.72 * k))
+	if not Art.draw(self, "ui_death_overlay", Rect2(0.0, 0.0, w, h), _dead_t, Color(1.0, 1.0, 1.0, k), true):
+		draw_rect(Rect2(0.0, 0.0, w, h), Color(0.03, 0.01, 0.06, 0.72 * k))
 	# Başlık pat diye büyüyüp yerine oturur.
 	var pop := clampf(_dead_t / 0.25, 0.0, 1.0)
 	var s := lerpf(1.6, 1.0, 1.0 - pow(1.0 - pop, 3.0))
 	draw_set_transform(Vector2(w * 0.5, h * 0.3), 0.0, Vector2(s, s))
-	GameFont.draw_centered(self, "ÖLDÜN", Vector2.ZERO, 112, Color(GameFont.YELLOW, k))
+	if not Art.draw(self, "ui_death_title", Rect2(-320.0, -80.0, 640.0, 160.0), _dead_t, Color(1.0, 1.0, 1.0, k), true):
+		GameFont.draw_centered(self, "ÖLDÜN", Vector2.ZERO, 112, Color(GameFont.YELLOW, k))
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	_draw_summary_rows(w, h * 0.47, _dead_t - 0.35, true)
 	var blink := 0.65 + 0.35 * sin(_t * 4.0)

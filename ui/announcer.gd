@@ -68,6 +68,7 @@ func _draw() -> void:
 		var alpha := clampf((life - age) / FADE_TIME, 0.0, 1.0)
 		var center := Vector2(size_x() * 0.5, y)
 		draw_set_transform(center, 0.0, Vector2(scale_k, scale_k))
+		Art.draw(self, "ui_announce_band", Rect2(-280.0, -28.0, 560.0, 56.0), 0.0, Color(1.0, 1.0, 1.0, alpha), true)
 		GameFont.draw_runs_centered(self, it["runs"], Vector2.ZERO, size, alpha)
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 		y += float(size) * 1.15

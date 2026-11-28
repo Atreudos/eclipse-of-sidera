@@ -56,10 +56,22 @@ func _draw() -> void:
 		return
 	var tier := meter.tier
 	var seg_w := (BAR_SIZE.x - SEGMENT_GAP * 3.0) / 4.0
+	# Çizimler varsa: ui_rhythm_bg çerçeve, ui_rhythm_fill_1..4 dolgu parçaları (soluk zemin + soldan dolan parlak kısım).
+	Art.draw(self, "ui_rhythm_bg", Rect2(-8.0, -10.0, 240.0, 32.0), _t, Color.WHITE, true)
 	for i in 4:
 		var x := float(i) * (seg_w + SEGMENT_GAP)
 		var rect := Rect2(x, 0.0, seg_w, BAR_SIZE.y)
 		var col := TIER_COLORS[i]
+		var fill_file := "ui_rhythm_fill_%d" % (i + 1)
+		if Art.has(fill_file):
+			var k := 0.0
+			if i < tier:
+				k = 1.0
+			elif i == tier:
+				k = meter.tier_fraction()
+			Art.draw(self, fill_file, rect, _t, Color(0.25, 0.25, 0.3, 0.8), true)
+			Art.draw_partial(self, fill_file, rect, k, _t)
+			continue
 		draw_rect(Rect2(rect.position - Vector2.ONE, rect.size + Vector2(2.0, 2.0)), Color(0.04, 0.03, 0.07, 0.85))
 		draw_rect(rect, Color(col.r * 0.22, col.g * 0.22, col.b * 0.22, 0.9))
 		var fill := 0.0

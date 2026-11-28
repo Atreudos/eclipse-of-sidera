@@ -110,6 +110,20 @@ static func draw(ci: CanvasItem, file: String, rect: Rect2, t: float = 0.0, modu
 	return true
 
 
+## Çizimin SOLDAN `fraction` (0..1) kadarını, kutunun solundan aynı oranda çizer (dolgu çubukları için; kırpılır, sıkışmaz).
+static func draw_partial(ci: CanvasItem, file: String, rect: Rect2, fraction: float, t: float = 0.0, modulate: Color = Color.WHITE) -> bool:
+	var tex := texture(file)
+	if tex == null:
+		return false
+	var f := clampf(fraction, 0.0, 1.0)
+	if f <= 0.0:
+		return true
+	var src := frame_rect(file, frame_at(file, t))
+	src.size.x *= f
+	ci.draw_texture_rect_region(tex, Rect2(rect.position, Vector2(rect.size.x * f, rect.size.y)), src, modulate)
+	return true
+
+
 ## Çerçeve çizimini (9 dilim) `rect` boyuna esneterek çizer. Dilim kalınlığı manifesttir (`nine`).
 static func draw_nine(ci: CanvasItem, file: String, rect: Rect2, t: float = 0.0, modulate: Color = Color.WHITE) -> bool:
 	var tex := texture(file)

@@ -37,6 +37,8 @@ var reward_menu: RewardMenu
 ## Duraklatma menüsü (Esc).
 var pause_menu: PauseMenu
 
+## Kalp / dash çizim katmanı (çizim gelince renk kutularının yerine geçer).
+var hud_art: HudArt
 var _hearts: Array[ColorRect] = []
 var _pips: Array[ColorRect] = []
 var _pip_fills: Array[ColorRect] = []
@@ -125,6 +127,10 @@ func _build() -> void:
 		bg.add_child(fill)
 		_pips.append(bg)
 		_pip_fills.append(fill)
+
+	hud_art = HudArt.new()
+	hud_art.name = "HudArt"
+	root.add_child(hud_art)
 
 	_hint_label = _make_label(root, Vector2(24, 682), 14)
 	_hint_label.text = "A/D hareket  Space zıpla  Shift dash  K parry  J / I silahlar  W / S nişan  Tab envanter  R yeniden  F3 debug  F4 deneme modu  F5 eşya menüsü"
@@ -234,8 +240,22 @@ func _process(_delta: float) -> void:
 			_hearts[i].color = Color(0.35, 0.68, 1.0)
 		else:
 			_hearts[i].visible = false
+	var heart_files: Array[String] = []
+	for i in _hearts.size():
+		var hf := ""
+		if i < max_hp:
+			hf = "ui_heart_full" if i < player.health else "ui_heart_empty"
+		elif i < max_hp + imm:
+			hf = "ui_heart_immunity"
+		if hf != "" and Art.has(hf):
+			_hearts[i].visible = false
+		else:
+			hf = ""
+		heart_files.append(hf)
+	hud_art.hearts = heart_files
 	var max_dash := player.stats.int_value("dash_charges")
 	var recharge := player.stats.value("dash_recharge")
+	var pip_files: Array[String] = []
 	for i in _pips.size():
 		_pips[i].visible = i < max_dash
 		var fill_w := 44.0
@@ -247,6 +267,20 @@ func _process(_delta: float) -> void:
 		else:
 			_pip_fills[i].color = Color(0.85, 0.95, 1.0)
 		_pip_fills[i].size.x = fill_w
+		var pf := ""
+		if i < max_dash:
+			if i < player.dash_charges:
+				pf = "ui_dash_full"
+			elif i == player.dash_charges and Art.has("ui_dash_charging"):
+				pf = "ui_dash_charging"
+			else:
+				pf = "ui_dash_empty"
+		if pf != "" and Art.has(pf):
+			_pips[i].visible = false
+		else:
+			pf = ""
+		pip_files.append(pf)
+	hud_art.pips = pip_files
 	overlay.dead = player.dead
 	weapon_bar.player = player
 	weapon_bar.visible = not player.dead and not overlay.victory
