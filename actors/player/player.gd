@@ -145,6 +145,8 @@ var dash_ghost := false
 var free_dash_t := 0.0
 ## Bağışıklık kalbi (mavi kalkan): fazla yemekten gelir, hasarı önce o karşılar. Varken yemek yenmez.
 var immunity := 0
+## Dış rüzgâr hızı (px/sn, işaretli). WindEvent yazar; 0 = rüzgâr yok.
+var wind := 0.0
 ## Ölümcül darbeyi engelleyebilen eşyalar (Çatlak El Aynası) buraya bir Callable ekler:
 ## `func() -> bool`; true dönerse oyuncu kurtuldu (canı o ayarlar), diğerlerine bakılmaz.
 var death_savers: Array[Callable] = []
@@ -299,7 +301,11 @@ func _physics_process(delta: float) -> void:
 	_sync_enemy_collision()
 	var fall_speed := velocity.y
 	var was_on_floor := is_on_floor()
+	# Rüzgâr (WindEvent): yalnız bu karenin yer değiştirmesine eklenir, kendi hızını bozmaz.
+	var wind_v := wind
+	velocity.x += wind_v
 	move_and_slide()
+	velocity.x -= wind_v
 	if not was_on_floor and is_on_floor() and fall_speed > HARD_LANDING_SPEED:
 		_on_landed(fall_speed)
 	_post_move(delta)

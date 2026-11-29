@@ -67,7 +67,7 @@ const FLOOD_FLOORS := [4]
 
 ## Başka kat sonu olayları (Gölge ödülü alınınca başlar): kat -> tür. "gold_rain" altın yağmuru, "rockfall" taş yağışı,
 ## "blackout" ışıkların sönmesi. Su baskını ayrıca FLOOD_FLOORS'tadır; `end_event()` ikisini birleştirir.
-const END_EVENTS := {7: "gold_rain", 10: "rockfall", 11: "blackout"}
+const END_EVENTS := {7: "gold_rain", 10: "rockfall", 11: "blackout", 14: "wind"}
 
 
 ## Lobide gerçekleşen tek seferlik olaylar: kat -> olay kimliği.

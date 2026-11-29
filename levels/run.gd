@@ -887,6 +887,15 @@ func start_end_event(room: Room) -> bool:
 			rf.start(room)
 			hud.announcer.push("TAVAN ÇATLIYOR!  Kırmızı işaretten kaç.", GameFont.YELLOW, 38, 3.0)
 			_later(17.0, "*Sarsıntı bitti. Tavan 'özür' dedi.*")
+		"wind":
+			if room.get_node_or_null("Wind") != null:
+				return false
+			var wd := WindEvent.new()
+			wd.name = "Wind"
+			room.add_child(wd)
+			wd.start(room)
+			hud.announcer.push("RÜZGÂR!  Çizgilerin yönüne dikkat.", GameFont.YELLOW, 38, 3.0)
+			_later(20.0, "*Rüzgâr dindi. Saçların hâlâ umursamıyor.*")
 		"blackout":
 			if get_node_or_null("Blackout") != null:
 				return false

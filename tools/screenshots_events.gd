@@ -90,4 +90,5 @@ func _run() -> void:
 	await _end_event(7, "e_altin_yagmuru", 90)
 	await _end_event(10, "e_tas_yagisi", 120)
 	await _end_event(11, "e_isiklar_sondu", 120)
+	await _end_event(14, "e_ruzgar", 80)
 	get_tree().quit()

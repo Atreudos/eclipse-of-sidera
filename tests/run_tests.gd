@@ -9991,7 +9991,7 @@ func _test_new_events() -> void:
 	Story.reset_fallback()
 	Chest.opened_ids = {}
 	Interact.reset()
-	check(StoryFloors.end_event(4) == "flood" and StoryFloors.end_event(7) == "gold_rain" and StoryFloors.end_event(10) == "rockfall" and StoryFloors.end_event(11) == "blackout", "kat sonu olay çizelgesi")
+	check(StoryFloors.end_event(4) == "flood" and StoryFloors.end_event(7) == "gold_rain" and StoryFloors.end_event(10) == "rockfall" and StoryFloors.end_event(11) == "blackout" and StoryFloors.end_event(14) == "wind", "kat sonu olay çizelgesi")
 	check(StoryFloors.end_event(1) == "" and StoryFloors.end_event(18) == "", "olaysız katlar boş")
 	check(StoryFloors.lobby_event(15) == "dogum" and StoryFloors.event_npc("dogum") == "umbra", "doğum günü lobi olayı: Umbra")
 	check(Dialogue.problems(StoryFloors.event_dialogue("dogum")).is_empty(), "doğum günü konuşması geçerli")
@@ -10026,6 +10026,22 @@ func _test_new_events() -> void:
 	await _frames(6)
 	check(p.health == hp2, "uzaktaki oyuncuya taş zarar vermez")
 	rf.queue_free()
+	# Rüzgâr: uyarı -> esinti; oyuncuya yatay hız eklenir, bitince sıfırlanır
+	var wd := WindEvent.new()
+	room.add_child(wd)
+	wd.start(room)
+	p.global_position = Vector2(room.rect.position.x + 900.0, 600.0)
+	var peak := 0.0
+	for i in 260:
+		await get_tree().physics_frame
+		peak = maxf(peak, absf(p.wind))
+	check(wd.gusts >= 1 and peak > 50.0 and peak <= WindEvent.PUSH + 0.01, "rüzgâr: esinti oyuncuyu itti (tepe %.0f)" % peak)
+	wd._t = WindEvent.DURATION
+	wd._phase = "gap"
+	wd._phase_t = 0.0
+	await _frames(6)
+	check(not is_instance_valid(wd) or wd.is_queued_for_deletion(), "rüzgâr süre bitince kendini siler")
+	check(p.wind == 0.0, "rüzgâr bitince oyuncudaki rüzgâr sıfırlandı")
 	# Işıkların sönmesi
 	var bo := BlackoutEvent.new()
 	_world.add_child(bo)
