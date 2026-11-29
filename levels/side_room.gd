@@ -8,6 +8,9 @@ const KEY_WIDTH := 2300.0
 const WALL := 80.0
 const DOOR_X := 150.0
 const NPC_X := 560.0
+## Anahtar parkurunda bu kattan sonra bazı platformlar çöker (indeksler `_build_key_parkour` dizisine göre).
+const CRUMBLE_FROM_FLOOR := 9
+const CRUMBLE_IDX := [1, 2, 4]
 
 var floor_no := 1
 var rect := Rect2()
@@ -70,6 +73,14 @@ func _build_key_parkour() -> void:
 	add_child(body)
 	for i in plats.size():
 		var r := Rect2(plats[i].x - widths[i] * 0.5, plats[i].y, widths[i], 22.0)
+		if floor_no >= CRUMBLE_FROM_FLOOR and i in CRUMBLE_IDX:
+			var cp := CrumblePlatform.new()
+			cp.name = "Crumble%d" % i
+			cp.size = r.size
+			cp.color = palette["platform"]
+			cp.position = r.position
+			add_child(cp)
+			continue
 		var cs := CollisionShape2D.new()
 		var rs := RectangleShape2D.new()
 		rs.size = r.size

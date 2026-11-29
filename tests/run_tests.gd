@@ -10004,6 +10004,27 @@ func _test_parkour_parts() -> void:
 	sk.build(-5200.0, 4, "", rng, "key")
 	check(sk.key_item != null and sk.width == SideRoom.KEY_WIDTH and sk.get_node_or_null("Launcher") != null, "anahtar parkuru: anahtar, uzun oda, fırlatıcı")
 	check(sk.camera_rect().size.x == SideRoom.KEY_WIDTH, "anahtar parkuru: kamera alanı oda kadar geniş")
+	check(sk.get_tree().get_nodes_in_group("crumble_platforms").is_empty(), "kat 4 anahtar parkurunda çöken platform yok")
+	# Çöken platform (kat 9+ anahtar parkuru)
+	var sc := SideRoom.new()
+	_world.add_child(sc)
+	sc.build(-7000.0, 9, "", rng, "key")
+	await _frames(2)
+	var crumbles := get_tree().get_nodes_in_group("crumble_platforms")
+	check(crumbles.size() == SideRoom.CRUMBLE_IDX.size(), "kat 9 anahtar parkurunda %d çöken platform" % crumbles.size())
+	var cp0 := crumbles[0] as CrumblePlatform
+	p.global_position = cp0.global_position + Vector2(cp0.size.x * 0.5, -40.0)
+	p.velocity = Vector2.ZERO
+	var broke := await _wait_until_real(func() -> bool: return cp0.broken, 4.0)
+	check(broke, "üstünde durunca platform çöker")
+	await _frames(3)
+	check(cp0._shape.disabled, "çöken platformun çarpışması kapanır")
+	p.global_position = Vector2(-9999.0, 300.0)
+	p.velocity = Vector2.ZERO
+	cp0._gone_t = 0.02
+	await _frames(6)
+	check(not cp0.broken and not cp0._shape.disabled, "çöken platform süre sonra geri gelir")
+	sc.queue_free()
 	var st := SideRoom.new()
 	_world.add_child(st)
 	st.build(-9000.0, 2, "", rng, "treasure")
