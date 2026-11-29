@@ -10,7 +10,7 @@ signal requested(prop: Prop)
 
 const RANGE_Y := 170.0
 
-const KINDS := ["vazo", "sandalye", "tabela", "tas", "ayna", "kitap", "kova", "mum"]
+const KINDS := ["vazo", "sandalye", "tabela", "tas", "ayna", "kitap", "kova", "mum", "saksi", "saat", "fici", "bayrak"]
 const TEXTS := {
 	"vazo": [
 		"*Bir vazo. İçinde çiçek yok, ama umut var.*",
@@ -60,6 +60,30 @@ const TEXTS := {
 		"*Üfledin. Mum sönmedi. Gözlerini devirdi.*",
 		"*Mum: 'Ben küçük bir fener sayılırım.' (Demedi. Ama düşündü.)*",
 		"*Fenerlerin hepsi yansın diye yoldasın. Bu mum zaten yanıyor. Ona teşekkür et.*",
+	],
+	"saksi": [
+		"*Bir saksı. İçindeki bitki plastik. Kule yine de ona 'sulama' diyor.*",
+		"*Yaprağına dokundun. Bitki 'yapma' dedi. (Demedi. Ama yaprak biraz kıpırdadı.)*",
+		"*Saksının altında bir etiket: 'Gün ışığı gerekmez.' Çünkü burada gün yok.*",
+		"*Bitkiye 'nasılsın' diye sordun. Cevap yok. Yine de en iyi dinleyici bu.*",
+	],
+	"saat": [
+		"*Bir saat. İkisi de 3'ü gösteriyor. Hangi 3 olduğu belli değil.*",
+		"*Saati kulağına dayadın. Tik, tak... sonra 'bekle' diyor gibi.*",
+		"*Saatin arkasında: 'Zaman burada pek ilgilenmiyor.'*",
+		"*Saat durdu. Sonra utanıp yeniden çalıştı. Kimse görmedi.*",
+	],
+	"fici": [
+		"*Bir fıçı. İçi boş, ama yankısı dolu.*",
+		"*Fıçıya vurdun. Dum. İkinci vuruşta fıçı 'yeter' dedi gibi.*",
+		"*Fıçıda 'KARANLIK, 1990' yazıyor. Karanlık demlenmiş.*",
+		"*Fıçının tıpasını açtın. Dışarı bir iç çekiş çıktı. Yine kapattın.*",
+	],
+	"bayrak": [
+		"*Bir bayrak. Üstünde bir daire, altında bir daire daha. Anlam yok, ama şık.*",
+		"*Bayrak rüzgârsız yerde dalgalanıyor. Kule bunu 'bütçe kalemi' diye yazmış.*",
+		"*Bayrağın ucunda küçük bir not: 'Kazanan buraya asılır.' Henüz kimse asılmamış.*",
+		"*Bayrağa selam durdun. Bayrak da sana selam durdu. Sonra ikiniz de rahatladınız.*",
 	],
 }
 ## Odanın sağ kapısına bakınca.
@@ -224,6 +248,39 @@ func _draw_placeholder() -> float:
 			draw_colored_polygon(flame, Color(1.0, 0.78, 0.3))
 			draw_circle(Vector2(0, -44), 36.0, Color(1.0, 0.8, 0.4, 0.07 + 0.03 * sin(_t * 5.0)))
 			return -62.0
+		"saksi":
+			var pot := PackedVector2Array([Vector2(-14, -22), Vector2(14, -22), Vector2(10, 0), Vector2(-10, 0)])
+			draw_colored_polygon(pot, fill)
+			draw_polyline(pot + PackedVector2Array([pot[0]]), edge, 2.0)
+			for j in 5:
+				var a := -PI * (0.2 + 0.6 * float(j) / 4.0)
+				draw_line(Vector2(0, -22), Vector2(cos(a), sin(a)) * 30.0 + Vector2(0, -22), Color(0.4, 0.8, 0.45), 3.0)
+			return -56.0
+		"saat":
+			draw_rect(Rect2(-14, -70, 28, 70), fill)
+			draw_rect(Rect2(-14, -70, 28, 70), edge, false, 2.0)
+			draw_circle(Vector2(0, -52), 10.0, Color(0.92, 0.88, 0.78))
+			draw_arc(Vector2(0, -52), 10.0, 0.0, TAU, 16, edge, 1.5)
+			var ang := _t * 0.8
+			draw_line(Vector2(0, -52), Vector2(0, -52) + Vector2(sin(ang), -cos(ang)) * 8.0, Color(0.1, 0.1, 0.12), 1.5)
+			draw_line(Vector2(0, -52), Vector2(0, -52) + Vector2(sin(ang * 0.2), -cos(ang * 0.2)) * 5.0, Color(0.1, 0.1, 0.12), 2.0)
+			draw_line(Vector2(0, -34), Vector2(sin(_t * 2.0) * 7.0, -14), edge, 2.0)
+			return -76.0
+		"fici":
+			var barrel := PackedVector2Array([Vector2(-14, -40), Vector2(14, -40), Vector2(19, -20), Vector2(14, 0), Vector2(-14, 0), Vector2(-19, -20)])
+			draw_colored_polygon(barrel, fill.lightened(0.05))
+			draw_polyline(barrel + PackedVector2Array([barrel[0]]), edge, 2.0)
+			draw_line(Vector2(-17, -30), Vector2(17, -30), edge.darkened(0.2), 2.0)
+			draw_line(Vector2(-17, -10), Vector2(17, -10), edge.darkened(0.2), 2.0)
+			return -46.0
+		"bayrak":
+			draw_line(Vector2(0, 0), Vector2(0, -76), edge, 3.0)
+			var wave := sin(_t * 3.0) * 4.0
+			var cloth := PackedVector2Array([Vector2(1, -74), Vector2(34, -70 + wave), Vector2(30, -56 - wave), Vector2(34, -42 + wave), Vector2(1, -46)])
+			draw_colored_polygon(cloth, fill.lightened(0.15))
+			draw_polyline(cloth, edge, 1.5)
+			draw_circle(Vector2(16, -58), 5.0, edge)
+			return -82.0
 		"slime":
 			return _draw_slime()
 	draw_rect(Rect2(-18, -46, 36, 46), fill)

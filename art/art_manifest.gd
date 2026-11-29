@@ -371,6 +371,7 @@ static func _umbra() -> void:
 		["stun", "stunned", "Parry sonrası sersemleme (döner)", "2-4", true, 0.5, true, 8],
 		["hurt", "hurt", "Vurulunca", "2", false, 0.2, true, 8],
 		["death", "death", "Ölüm: gölge dumanına dönüşüp dağılır", "5-6", false, 0.5, true, 8],
+		["spawn", "spawn", "Gölge dumanından beliriş", "4", false, 0.35, false, 8],
 	])
 
 
@@ -473,7 +474,7 @@ static func _lobby() -> void:
 		])
 	var g := "Lobi ve dükkân nesneleri"
 	var pg := "Esprili eşyalar (E ile bakılır; lobide ve savaş odalarında durur)"
-	for pr: Array in [["prop_vazo", "Vazo (tek çiçek ya da boş)"], ["prop_sandalye", "Üç bacaklı sandalye"], ["prop_tabela", "Tabela ('DİKKAT: DİKKAT' yazısı)"], ["prop_tas", "Taş (bir taş)"], ["prop_ayna", "Çatlak ayna (kendini gösterir)"], ["prop_kitap", "Kitap yığını (son sayfası yırtık)"], ["prop_kova", "Kova (boş, memnun)"]]:
+	for pr: Array in [["prop_vazo", "Vazo (tek çiçek ya da boş)"], ["prop_sandalye", "Üç bacaklı sandalye"], ["prop_tabela", "Tabela ('DİKKAT: DİKKAT' yazısı)"], ["prop_tas", "Taş (bir taş)"], ["prop_ayna", "Çatlak ayna (kendini gösterir)"], ["prop_kitap", "Kitap yığını (son sayfası yırtık)"], ["prop_kova", "Kova (boş, memnun)"], ["prop_saksi", "Saksı (plastik bitki)"], ["prop_saat", "Saat (iki kolu da 3'ü gösterir)"], ["prop_fici", "Fıçı (KARANLIK, 1990)"], ["prop_bayrak", "Bayrak (rüzgârsız yerde dalgalanır)"]]:
 		_add(S, pg, String(pr[0]), String(pr[1]), 80, 80, "1", false, 0.0, GROUND, 6)
 	_add(S, pg, "prop_mum", "Mum (alevi titrer)", 80, 80, "4", true, 0.6, GROUND, 6)
 	_add(S, pg, "prop_slime", "Neden geldiği bilinmeyen büyük slime (kat 5; yumuşak, hafifçe nefes alır; üstüne düşersin)", 144, 100, "6", true, 1.0, GROUND, 6)
