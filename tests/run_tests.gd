@@ -8731,6 +8731,9 @@ func _test_side_room() -> void:
 	heal_chest.open_by(p)
 	check(p.health > 1, "can sandığı can verir (%d)" % p.health)
 	# Konuşma hediyesi bir kez verilir
+	for c in get_tree().get_nodes_in_group("coins"):
+		c.queue_free()  # sandıktan saçılan paralar toplanıp sayıyı bozmasın
+	await _frames(2)
 	var gold0 := p.gold
 	var menu := DialogueMenu.new()
 	get_tree().root.add_child(menu)
@@ -10064,6 +10067,21 @@ func _test_new_events() -> void:
 	await _frames(6)
 	var fr := run.current_room()
 	check(fr != null and fr.floor_no == 1 and not run.start_end_event(fr), "kat 1'de kat sonu olayı yok")
+	# Hikâye karakterleri (eski ara oda sakinleri) lobide: kat 1 hariç her katta, olay/slime varsa dükkânın sağında
+	check(not StoryFloors.has_pocket_npc(1) and StoryFloors.has_pocket_npc(2) and StoryFloors.has_pocket_npc(18), "hikâye karakteri: kat 2-18")
+	check(fr.get_node_or_null("Npc_tellal") == null, "kat 1 lobisinde hikâye karakteri yok (öğretici bozulmaz)")
+	for f in [2, 3, 5, 10]:
+		run.current = FloorPlan.index_of(f - 1, 5)
+		run.dev_next_floor()
+		await _frames(6)
+		var lb := run.current_room()
+		var pid := NpcTalk.pocket_npc(f)
+		var pn := lb.get_node_or_null("Npc_" + pid) as Npc
+		check(lb.floor_no == f and pn != null and pn.has_meta("pocket"), "kat %d lobisinde hikâye karakteri: %s" % [f, pid])
+		if pn != null:
+			var ev_npc := lb.get_node_or_null("Npc_" + StoryFloors.event_npc(StoryFloors.lobby_event(f)))
+			check(ev_npc == null or ev_npc == pn or absf(ev_npc.position.x - pn.position.x) > 200.0, "kat %d: karakterler üst üste binmiyor" % f)
+			check(Dialogue.problems(NpcTalk.dialogue(pid, f)).is_empty(), "kat %d: %s konuşması geçerli" % [f, pid])
 	p.queue_free()
 	Story.reset_fallback()
 	Chest.opened_ids = {}

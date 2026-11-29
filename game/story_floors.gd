@@ -92,6 +92,12 @@ static func event_npc(ev: String) -> String:
 
 
 
+## Hikâye karakteri (tellal/ayna/terazi/su/umbra, bkz. `NpcTalk.pocket_npc`) lobide durur mu? Kat 1 (öğretici) hariç her katta.
+## Eskiden ara odada duruyorlardı; ara oda kalkınca lobiye taşındılar.
+static func has_pocket_npc(floor_no: int) -> bool:
+	return floor_no >= 2 and floor_no <= FLOOR_TITLES.size()
+
+
 static func lobby_event(floor_no: int) -> String:
 	return str(LOBBY_EVENTS.get(floor_no, ""))
 

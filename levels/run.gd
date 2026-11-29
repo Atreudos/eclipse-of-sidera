@@ -576,6 +576,11 @@ func _place_lobby_extras(room: Room) -> void:
 	if ev != "":
 		var n := _place_npc(room, StoryFloors.event_npc(ev), EVENT_X)
 		n.set_meta("event", ev)
+	if StoryFloors.has_pocket_npc(room.floor_no):
+		# Olay/slime sol uçta durur; hikâye karakteri o zaman dükkânın sağına geçer.
+		var px := EVENT_X if ev == "" and not StoryFloors.has_slime(room.floor_no) else RoomLayouts.shop_x(room.layout_id) + 480.0
+		var pn := _place_npc(room, NpcTalk.pocket_npc(room.floor_no), px)
+		pn.set_meta("pocket", true)
 	_place_props(room, 2, 300.0, room.rect.size.x - 300.0)
 	_hook_props(room)
 
