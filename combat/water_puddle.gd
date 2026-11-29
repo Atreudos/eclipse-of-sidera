@@ -49,8 +49,10 @@ func _make_splash() -> void:
 	_splash.faction = "enemy"
 	_splash.parryable = false
 	_splash.damage = damage
-	_splash.source = source
-	_splash.original_source = source
+	# Birikintiyi bırakan düşman ölüp silinmiş olabilir: silinmiş nesne atanamaz.
+	var src: Node = source if source != null and is_instance_valid(source) else null
+	_splash.source = src
+	_splash.original_source = src
 	var shape := CollisionShape2D.new()
 	var rect := RectangleShape2D.new()
 	rect.size = Vector2(RADIUS * 2.0, 60.0)

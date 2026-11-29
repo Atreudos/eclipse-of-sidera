@@ -2,7 +2,7 @@ extends Node
 ## Tam koşu botu: 18 katı da sırayla geçer (odaları atlar, kapılardan yürür, Gölge ödülünü alır, kat geçidinden iner).
 ## Takılma ve motor hatalarını görmek içindir. Çalıştırma:
 ##   xvfb-run -a -s "-screen 0 1280x720x24" env LIBGL_ALWAYS_SOFTWARE=1 \
-##     godot --path . --rendering-driver opengl3 --fixed-fps 60 res://tools/playthrough.tscn 2>&1 | grep -v ObjectDB
+##     godot --path . --rendering-driver opengl3 --fixed-fps 60 res://tools/playthrough.tscn -- <tohum> 2>&1 | grep -v ObjectDB
 
 const RUN := preload("res://levels/run.tscn")
 
@@ -13,7 +13,8 @@ var stuck := 0
 func _ready() -> void:
 	Hitstop.enabled = false
 	run = RUN.instantiate() as RunController
-	run.seed_value = 777
+	var args := OS.get_cmdline_user_args()
+	run.seed_value = int(args[0]) if args.size() > 0 else 777
 	run.floors_enabled = true
 	(run.get_node("Player") as Player).scripted = true
 	add_child(run)

@@ -1149,10 +1149,11 @@ func _tick_victory(delta: float) -> void:
 func _umbra_after_talk(room: Room) -> void:
 	if not story_enabled or hud == null or FloorPlan.is_final_floor(room.floor_no):
 		return
+	var f := room.floor_no  # bekleme sırasında oda silinebilir (kat geçildi); önce numarayı al
 	await get_tree().create_timer(1.8).timeout
-	if player == null or not is_instance_valid(player) or player.dead or ItemView.active_menu != null:
+	if player == null or not is_instance_valid(player) or player.dead or ItemView.active_menu != null or current_floor() != f:
 		return
-	hud.dialogue_menu.talk(player, NpcTalk.umbra_after(room.floor_no), "Umbra")
+	hud.dialogue_menu.talk(player, NpcTalk.umbra_after(f), "Umbra")
 
 
 ## Zafer ekranını açar (gecikme beklenmeden de çağrılabilir: testler). Önce final konuşması: son seçilir.

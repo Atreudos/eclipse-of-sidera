@@ -128,6 +128,12 @@ Tam koşu botu (18 katı da geçer: odaları atlar, ödülü alır, kat geçidin
 godot --headless --fixed-fps 60 --path . res://tools/playthrough.tscn
 ```
 
+Dayanıklılık botu (GERÇEK dövüş: ölümsüz oyuncu her odada vurur/parry/dash yapar; patron odalarında 25 sn; `SCRIPT ERROR` satırı yoksa temiz):
+
+```
+godot --headless --fixed-fps 60 --path . res://tools/soak.tscn -- <tohum> <kat_baslangic> <kat_bitis> 2>&1 | grep "SCRIPT ERROR"
+```
+
 Betik derleme kontrolü (tüm `.gd` dosyalarını yükler, hata varsa listeler):
 
 ```

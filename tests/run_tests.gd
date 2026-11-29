@@ -8587,6 +8587,18 @@ func _test_zodiac_enemies() -> void:
 	await _frames(40)
 	check(p.has_status("wet"), "Aquarius: su gelince birikinti oyuncuyu yavaşlatır (ISLAK)")
 	check(p.stats.value("move_speed") < Player.BASE_STATS["move_speed"] * 0.7, "ISLAK: yürüme hızı belirgin düşer")
+	puddle.queue_free()
+	# Birikintiyi bırakan düşman ölüp silindiyse sıçrama yine hatasız kurulur (soak botunun bulduğu hata)
+	var gone_owner := Node.new()
+	_world.add_child(gone_owner)
+	var puddle2 := (load("res://combat/water_puddle.tscn") as PackedScene).instantiate() as WaterPuddle
+	_world.add_child(puddle2)
+	puddle2.global_position = Vector2(900.0, 640.0)
+	puddle2.setup(gone_owner, 1)
+	gone_owner.free()
+	await _frames(54)  # uyarı (0.85 sn) bitti, sıçrama (0.12 sn) açık
+	check(puddle2._splash != null and puddle2._splash.source == null, "silinmiş sahipli birikinti: sıçrama kaynaksız kuruldu")
+	puddle2.queue_free()
 
 
 func _test_sling_disabled() -> void:
