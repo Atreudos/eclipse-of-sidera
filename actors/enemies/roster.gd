@@ -7,7 +7,7 @@ extends RefCounted
 ##   kat 7+   Gemini (ikizler)   + Leo (aslan, kükreme)
 ##   kat 10+  Libra (terazi)     + Aquarius (kova, su)
 ## Tek başına açılanlar (her biri BAŞKA bir mekanik): kat 6 Capricorn (zıplayıp şok dalgası), kat 9 Pisces (uçan dalıcı),
-## kat 13 Virgo (dostlarına koruma kalkanı veren destek).
+## kat 13 Virgo (dostlarına koruma kalkanı veren destek). Burç dışı: kat 8 Comet (bombacı: bombayı geri vur).
 ##
 ## Bir katta ilk kez açılan çift, o katın ilk dalgasında garanti çıkar (oyuncu yeni düşmanı hemen tanısın).
 
@@ -19,6 +19,7 @@ const LIBRA := preload("res://actors/enemies/libra.tscn")
 const AQUARIUS := preload("res://actors/enemies/aquarius.tscn")
 const CAPRICORN := preload("res://actors/enemies/capricorn.tscn")
 const PISCES := preload("res://actors/enemies/pisces.tscn")
+const COMET := preload("res://actors/enemies/comet.tscn")
 const VIRGO := preload("res://actors/enemies/virgo.tscn")
 const SCORPIUS_PATH := "res://actors/enemies/scorpius.tscn"
 
@@ -27,6 +28,7 @@ const UNLOCKS := [
 	[4, [ARIES, CANCER]],
 	[6, [CAPRICORN]],
 	[7, [GEMINI, LEO]],
+	[8, [COMET]],
 	[9, [PISCES]],
 	[10, [LIBRA, AQUARIUS]],
 	[13, [VIRGO]],

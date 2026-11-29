@@ -319,12 +319,16 @@ static func _zodiac() -> void:
 		["death", "death", "Ölüm (bitince söner)", "5-7", false, 0.7, true, 10],
 		["spawn", "spawn", "Işık sütunundan beliriş", "5", false, 0.4, false, 10],
 	])
+	_chars("dusman", "Comet (kuyruklu yıldız, bombacı)", "comet", CHAR_SIZE, _ranged_rows(
+		"Bomba hazırlığı: parlayan bombayı başının üstüne kaldırır (0.55 sn). Üstüne kırmızı uyarı biner",
+		"Bombayı yay çizerek fırlatır (atış sonrası kısa toparlanmayı da içerir)"))
 	_chars("dusman", "Virgo (başak, destek)", "virgo", CHAR_SIZE, _ranged_rows(
 		"Koruma büyüsü: iki elini dostuna doğru uzatır (0.75 sn, parlak bağ çizgisini efekt çizer). Uyarı rengi YOKTUR",
 		"Büyü tamamlanınca elleri açılır; yalnızken de aynı hareketle zayıf mermi atar"))
 	var g := "Burç düşmanı efektleri"
 	_add("efekt", g, "fx_balance_orb", "Libra'nın denge küresi: altın küre, alt ve üstünde küçük kefe topları (SAĞA doğru uçar; parry'lenince mavi-camgöbeği hâli de gerekir: ayrı çizim ya da renk değişimi)", 48, 48, "4", true, 0.4, CENTER, 10, false)
 	_add("efekt", g, "fx_water_puddle", "Aquarius'un su birikintisi: yerde yassı, 4.5 sn kalır, sonunda söner", 192, 48, "4", true, 0.6, "alt orta (zemin)", 10, false)
+	_add("efekt", g, "fx_bomb", "Comet'in bombası: yuvarlak, üstünde yanan fitil kıvılcımı (yerde dururken fitil titrer). Patlama halkasını kod çizer", 32, 32, "4", true, 0.3, CENTER, 10, false)
 	_add("efekt", g, "fx_ward", "Başak'ın koruma kalkanı: dostun çevresinde yeşilimsi, yarı saydam balon (ilk vuruşu yutar; çevresinde hafif parıltı, döner/nefes alır)", 80, 80, "4", true, 0.5, CENTER, 10, false)
 	_add("efekt", g, "fx_water_warning", "Aquarius'un dökeceği yeri gösteren kırmızı uyarı halkası (yerde yassı)", 192, 48, "4", true, 0.4, "alt orta (zemin)", 10, false)
 

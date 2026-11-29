@@ -5235,7 +5235,7 @@ const ART_NOT_WIRED := {
 const ART_SPEC_UNUSED := {
 	"sagitta": ["recover"],
 	"scorpius": ["recover"],
-	"leo": ["recover"], "libra": ["recover"], "aquarius": ["recover"], "virgo": ["recover"],
+	"leo": ["recover"], "libra": ["recover"], "aquarius": ["recover"], "virgo": ["recover"], "comet": ["recover"],
 }
 
 
@@ -5259,6 +5259,7 @@ func _test_art_names() -> void:
 		"leo": _spec_of(Leo.new()),
 		"libra": _spec_of(Libra.new()),
 		"aquarius": _spec_of(Aquarius.new()),
+		"comet": _spec_of(Comet.new()),
 		"capricorn": _spec_of(Capricorn.new()),
 		"pisces": _spec_of(Pisces.new()),
 		"virgo": _spec_of(Virgo.new()),
@@ -8511,8 +8512,8 @@ func _front_hit(at_x: float, dmg: int) -> Hitbox:
 
 func _test_zodiac_roster() -> void:
 	print("\nBurç düşmanları: kadro, kat açılışları, dalgalara karışma")
-	check(EnemyRoster.pool(3).is_empty() and EnemyRoster.pool(4).size() == 2 and EnemyRoster.pool(6).size() == 3 and EnemyRoster.pool(7).size() == 5 and EnemyRoster.pool(9).size() == 6 and EnemyRoster.pool(10).size() == 8 and EnemyRoster.pool(13).size() == 9, "açılış: kat 4 -> 2, 6 -> 3, 7 -> 5, 9 -> 6, 10 -> 8, 13 -> 9 yeni düşman")
-	check(EnemyRoster.newest(6) == [EnemyRoster.CAPRICORN] and EnemyRoster.newest(9) == [EnemyRoster.PISCES] and EnemyRoster.newest(13) == [EnemyRoster.VIRGO], "tek başına açılanlar: kat 6 Oğlak, kat 9 Balık, kat 13 Başak")
+	check(EnemyRoster.pool(3).is_empty() and EnemyRoster.pool(4).size() == 2 and EnemyRoster.pool(6).size() == 3 and EnemyRoster.pool(7).size() == 5 and EnemyRoster.pool(8).size() == 6 and EnemyRoster.pool(9).size() == 7 and EnemyRoster.pool(10).size() == 9 and EnemyRoster.pool(13).size() == 10, "açılış: kat 4 -> 2, 6 -> 3, 7 -> 5, 8 -> 6, 9 -> 7, 10 -> 9, 13 -> 10 yeni düşman")
+	check(EnemyRoster.newest(6) == [EnemyRoster.CAPRICORN] and EnemyRoster.newest(8) == [EnemyRoster.COMET] and EnemyRoster.newest(9) == [EnemyRoster.PISCES] and EnemyRoster.newest(13) == [EnemyRoster.VIRGO], "tek başına açılanlar: kat 6 Oğlak, kat 9 Balık, kat 13 Başak")
 	check(EnemyRoster.count_in_wave(3, 8) == 0 and EnemyRoster.count_in_wave(4, 2) == 0 and EnemyRoster.count_in_wave(4, 6) == 1 and EnemyRoster.count_in_wave(18, 30) == 5, "dalgadaki yeni düşman sayısı (kat 3: 0, kat 4: 1, kat 18: 5)")
 	var r := RandomNumberGenerator.new()
 	r.seed = 3
@@ -8645,6 +8646,49 @@ func _test_distinct_enemies() -> void:
 	f._on_attack_parried(null)
 	check(f.is_stunned() and f.gravity > 0.0, "Balık: parry'lenince sersemler ve düşer")
 	f.queue_free()
+	# --- Kuyruklu Yıldız bombası: iner, fitil yanar, patlar; vurulursa geri fırlar ve düşmanı patlatır
+	p.global_position = Vector2(300.0, 612.0)
+	await _frames(5)
+	var hp_b := p.health
+	var bomb := Bomb.spawn(_world, Vector2(300.0, 400.0), Vector2.ZERO, 1, null)
+	await _frames(40)
+	check(bomb.landed and not bomb.exploded, "bomba: düşüp yere iner, fitil yanar")
+	await _frames(100)
+	check((not is_instance_valid(bomb) or bomb.exploded) and p.health < hp_b, "bomba: fitil bitince patlar ve yakındaki oyuncuya hasar verir")
+	await _frames(15)
+	var victim := _spawn_zodiac("taurus", 1400.0)
+	var vh := victim.health
+	var bomb2 := Bomb.spawn(_world, Vector2(1300.0, 560.0), Vector2.ZERO, 1, null)
+	await _frames(20)
+	var sw := Hitbox.new()
+	sw.faction = "player"
+	sw.damage = 1
+	_world.add_child(sw)
+	sw.global_position = Vector2(bomb2.global_position.x - 20.0, bomb2.global_position.y)
+	var ok_hit := bomb2.on_hit_by(sw)
+	check(ok_hit and bomb2.reflected and bomb2.damage == 3 and bomb2.velocity.x > 0.0, "bomba: oyuncu vurunca geri fırlar (düşman yönüne), hasarı 3 olur")
+	bomb2.global_position = Vector2(1380.0, 600.0)
+	bomb2.velocity = Vector2.ZERO
+	bomb2.landed = true
+	bomb2._fuse_left = 0.05
+	await _frames(12)
+	check((not is_instance_valid(bomb2) or bomb2.exploded) and victim.health < vh, "geri vurulan bomba düşmanı patlatır")
+	sw.queue_free()
+	await _frames(15)
+	# Kuyruklu Yıldız bomba atar (uyarı -> bomba, parry'lenmez)
+	p.global_position = Vector2(300.0, 612.0)
+	var cm := _zodiac_scene("comet").instantiate() as Comet
+	_world.add_child(cm)
+	cm.global_position = Vector2(760.0, 612.0)
+	cm._timer = 0.1
+	var bombs_seen := 0
+	for i in 140:
+		await get_tree().physics_frame
+		bombs_seen = maxi(bombs_seen, get_tree().get_nodes_in_group("bombs").size())
+	check(bombs_seen >= 1, "Kuyruklu Yıldız: uyarıdan sonra bomba atar")
+	cm.queue_free()
+	for b in get_tree().get_nodes_in_group("bombs"):
+		b.queue_free()
 
 
 func _test_zodiac_enemies() -> void:

@@ -21,6 +21,7 @@ const ENTRIES := [
 	["Kova (Aquarius)", "res://actors/enemies/aquarius.tscn"],
 	["Oğlak (Capricorn)", "res://actors/enemies/capricorn.tscn"],
 	["Balık (Pisces)", "res://actors/enemies/pisces.tscn"],
+	["Kuyruklu Yıldız (Comet)", "res://actors/enemies/comet.tscn"],
 	["Başak (Virgo)", "res://actors/enemies/virgo.tscn"],
 	["Gölge Minyonu", "res://actors/enemies/umbra_minion.tscn"],
 	["Gölge (Umbra, patron)", "res://actors/enemies/umbra.tscn"],
