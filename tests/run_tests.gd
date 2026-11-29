@@ -183,6 +183,7 @@ func _run_all() -> void:
 		"hikaye_metni": _test_story_text,
 		"burc_kadro": _test_zodiac_roster,
 		"burc_dusmanlar": _test_zodiac_enemies,
+		"burc_farkli": _test_distinct_enemies,
 		"silah_nisangah": _test_auto_aim,
 		"silah_kayit": _test_weapon_save,
 		"silah_envanter": _test_inventory_weapons,
@@ -5234,7 +5235,7 @@ const ART_NOT_WIRED := {
 const ART_SPEC_UNUSED := {
 	"sagitta": ["recover"],
 	"scorpius": ["recover"],
-	"leo": ["recover"], "libra": ["recover"], "aquarius": ["recover"],
+	"leo": ["recover"], "libra": ["recover"], "aquarius": ["recover"], "virgo": ["recover"],
 }
 
 
@@ -5258,6 +5259,9 @@ func _test_art_names() -> void:
 		"leo": _spec_of(Leo.new()),
 		"libra": _spec_of(Libra.new()),
 		"aquarius": _spec_of(Aquarius.new()),
+		"capricorn": _spec_of(Capricorn.new()),
+		"pisces": _spec_of(Pisces.new()),
+		"virgo": _spec_of(Virgo.new()),
 		"umbra": _spec_of(Umbra.new()),
 		"umbra_minion": _spec_of(UmbraMinion.new()),
 	}
@@ -8507,7 +8511,8 @@ func _front_hit(at_x: float, dmg: int) -> Hitbox:
 
 func _test_zodiac_roster() -> void:
 	print("\nBurç düşmanları: kadro, kat açılışları, dalgalara karışma")
-	check(EnemyRoster.pool(3).is_empty() and EnemyRoster.pool(4).size() == 2 and EnemyRoster.pool(7).size() == 4 and EnemyRoster.pool(10).size() == 6, "açılış: kat 4 -> 2, 7 -> 4, 10 -> 6 yeni düşman")
+	check(EnemyRoster.pool(3).is_empty() and EnemyRoster.pool(4).size() == 2 and EnemyRoster.pool(6).size() == 3 and EnemyRoster.pool(7).size() == 5 and EnemyRoster.pool(9).size() == 6 and EnemyRoster.pool(10).size() == 8 and EnemyRoster.pool(13).size() == 9, "açılış: kat 4 -> 2, 6 -> 3, 7 -> 5, 9 -> 6, 10 -> 8, 13 -> 9 yeni düşman")
+	check(EnemyRoster.newest(6) == [EnemyRoster.CAPRICORN] and EnemyRoster.newest(9) == [EnemyRoster.PISCES] and EnemyRoster.newest(13) == [EnemyRoster.VIRGO], "tek başına açılanlar: kat 6 Oğlak, kat 9 Balık, kat 13 Başak")
 	check(EnemyRoster.count_in_wave(3, 8) == 0 and EnemyRoster.count_in_wave(4, 2) == 0 and EnemyRoster.count_in_wave(4, 6) == 1 and EnemyRoster.count_in_wave(18, 30) == 5, "dalgadaki yeni düşman sayısı (kat 3: 0, kat 4: 1, kat 18: 5)")
 	var r := RandomNumberGenerator.new()
 	r.seed = 3
@@ -8546,6 +8551,100 @@ func _test_zodiac_roster() -> void:
 	var r2 := RandomNumberGenerator.new()
 	r2.seed = 12
 	check(str(EndlessRun.batches(40, r1)) == str(EndlessRun.batches(40, r2)), "yeni düşmanlarla da aynı tohum = aynı dalga")
+
+
+## Başak (koruma), Oğlak (zıplayış + şok dalgası), Balık (uçan dalış): her biri başka bir mekanik.
+func _test_distinct_enemies() -> void:
+	await _new_world("Farklı mekanikli düşmanlar: Başak kalkanı, Oğlak şok dalgası, Balık dalışı")
+	var p := _spawn_player(300.0)
+	await _frames(3)
+	# --- Koruma kalkanı (EnemyBase): ilk vuruşu yutar
+	var t := _spawn_zodiac("taurus", 900.0)
+	var hp0 := t.health
+	t.give_ward()
+	check(t.has_ward(), "kalkan: verilince var")
+	var hb := _front_hit(880.0, 1)
+	var landed := t.on_hit_by(hb)
+	check(landed and t.health == hp0 and not t.has_ward(), "kalkan: ilk vuruşu yutar (hasar yok) ve söner")
+	t.on_hit_by(hb)
+	check(t.health < hp0, "kalkan sönünce sonraki vuruş hasar verir")
+	t.give_ward(0.2)
+	t.ward_t = 0.0
+	check(not t.has_ward(), "kalkan süresi dolunca söner")
+	# --- Başak: dostuna kalkan verir, vurulunca büyü bozulur
+	var ally := _spawn_zodiac("taurus", 1000.0)
+	var v := _zodiac_scene("virgo").instantiate() as Virgo
+	_world.add_child(v)
+	v.global_position = Vector2(1150.0, 612.0)
+	v._ward_cd = 0.0
+	await _frames(20)
+	check(v.casting(), "Başak: kalkansız dosta büyü başlatır")
+	await _frames(70)
+	check(ally.has_ward(), "Başak: büyü bitince dost koruma kalkanı kazanır")
+	var ally2 := _spawn_zodiac("taurus", 1050.0)
+	v._ward_cd = 0.0
+	v._phase = Sagitta.Phase.IDLE
+	await _frames(15)
+	check(v.casting(), "Başak: kalkansız ikinci dosta da büyü yapar")
+	v.stagger(0.3)
+	check(not v.casting() and not ally2.has_ward(), "Başak: vurulunca büyü bozulur (kalkan verilmez)")
+	v.queue_free()
+	ally.queue_free()
+	ally2.queue_free()
+	t.queue_free()
+	# --- Oğlak: çömel -> zıpla -> in -> iki yana şok dalgası -> soluklan
+	var c := _zodiac_scene("capricorn").instantiate() as Capricorn
+	_world.add_child(c)
+	c.global_position = Vector2(700.0, 612.0)
+	c._cooldown = 0.0
+	var seen := {}
+	var waves := 0
+	for i in 260:
+		await get_tree().physics_frame
+		seen[c._phase] = true
+		waves = maxi(waves, get_tree().get_nodes_in_group("shockwaves").size())
+	check(seen.has(Capricorn.Phase.CROUCH) and seen.has(Capricorn.Phase.LEAP) and seen.has(Capricorn.Phase.RECOVER), "Oğlak: çömelme, zıplayış ve soluklanma evreleri çalışır")
+	check(waves >= 2, "Oğlak: inince iki yana şok dalgası çıkar (%d)" % waves)
+	for w in get_tree().get_nodes_in_group("shockwaves"):
+		w.queue_free()
+	c.queue_free()
+	await _frames(2)
+	# Şok dalgası yerdeki oyuncuya çarpar
+	p.global_position = Vector2(300.0, 612.0)
+	await _frames(5)
+	var php := p.health
+	Shockwave.spawn(_world, Vector2(240.0, 640.0), 1, 1, null, 330.0)
+	await _frames(40)
+	check(p.health < php, "şok dalgası yerde duran oyuncuya hasar verir")
+	for w in get_tree().get_nodes_in_group("shockwaves"):
+		w.queue_free()
+	await _frames(2)
+	# --- Balık: yerçekimsiz süzülür, dalar, karaya vurur, tekrar yüzer
+	p.global_position = Vector2(900.0, 612.0)
+	p.stats.add_modifier("test", "max_health", 99.0, 1.0)
+	p.health = 99
+	var f := _zodiac_scene("pisces").instantiate() as Pisces
+	_world.add_child(f)
+	f.global_position = Vector2(1000.0, 500.0)
+	f._cooldown = 3.0
+	await _frames(50)
+	check(f.global_position.y < 612.0 - 60.0 and f.gravity == 0.0, "Balık: yerçekimsiz, yerde değil havada süzülür")
+	f._cooldown = 0.0
+	var phases := {}
+	var low := false
+	for i in 300:
+		await get_tree().physics_frame
+		phases[f._phase] = true
+		if f._phase == Pisces.Phase.RECOVER and f.gravity > 0.0:
+			low = true
+	check(phases.has(Pisces.Phase.TELEGRAPH) and phases.has(Pisces.Phase.DIVE) and phases.has(Pisces.Phase.RECOVER), "Balık: uyarı, dalış ve karaya vurma evreleri çalışır")
+	check(low, "Balık: dalıştan sonra düşer (yer çekimi gelir)")
+	await _frames(120)
+	check(f._phase == Pisces.Phase.HOVER and f.gravity == 0.0, "Balık: toparlanınca yeniden süzülmeye başlar")
+	f._cooldown = 9.0
+	f._on_attack_parried(null)
+	check(f.is_stunned() and f.gravity > 0.0, "Balık: parry'lenince sersemler ve düşer")
+	f.queue_free()
 
 
 func _test_zodiac_enemies() -> void:

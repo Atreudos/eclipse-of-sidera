@@ -293,9 +293,39 @@ static func _zodiac() -> void:
 	_chars("dusman", "Aquarius (kova, su)", "aquarius", CHAR_SIZE, _ranged_rows(
 		"Dökme hazırlığı: testisini omzuna kaldırır (0.6 sn). Üstüne kırmızı uyarı biner",
 		"Testiyi eğip suyu döker (döküm sonrası kısa toparlanmayı da içerir)"))
+	_chars("dusman", "Capricorn (oğlak, zıplayan)", "capricorn", CHAR_SIZE, [
+		["idle", "idle", "Bekliyor", "4", true, 0.5, true, 10],
+		["run", "walk", "Ağır, boynuzu önde yürüyüş", "6", true, 0.6, true, 10],
+		["jump", "jump", "Havada yükseliyor", "2", false, 0.3, false, 10],
+		["fall", "fall", "Düşüyor", "2", true, 0.2, false, 10],
+		["telegraph", "crouch", "Zıplama hazırlığı: bacaklarını toplayıp çömelir (0.7 sn). Üstüne kırmızı uyarı biner", "4", false, 0.7, true, 10],
+		["attack", "leap", "Havadaki zıplayış: boynuzlar aşağı (yaklaşık 0.8 sn, tek kare de olur)", "3-4", false, 0.8, true, 10],
+		["recover", "slam", "İniş sonrası yere çökmüş, soluklanıyor (1.1 sn; vurma fırsatı)", "3-4", false, 0.6, true, 10],
+		["stun", "stunned", "Sersemleme (döner)", "2-4", true, 0.5, true, 10],
+		["hurt", "hurt", "Vurulunca", "2", false, 0.2, true, 10],
+		["death", "death", "Ölüm (bitince söner)", "5-7", false, 0.7, true, 10],
+		["spawn", "spawn", "Işık sütunundan beliriş", "5", false, 0.4, false, 10],
+	])
+	_chars("dusman", "Pisces (balık, uçan)", "pisces", CHAR_SIZE, [
+		["idle", "idle", "Havada süzülüyor (yüzgeçler oynar)", "4", true, 0.6, true, 10],
+		["run", "swim", "Yana doğru yüzüyor", "6", true, 0.6, true, 10],
+		["jump", "jump", "Havada yükseliyor (nadiren)", "2", false, 0.3, false, 10],
+		["fall", "fall", "Sersemleyip düşüyor", "2", true, 0.2, false, 10],
+		["telegraph", "coil", "Dalış hazırlığı: gövdesini yay gibi gerer (0.6 sn). Üstüne altın ya da kırmızı uyarı biner", "4", false, 0.6, true, 10],
+		["attack", "dive", "Dalış: baş aşağı, uzun gövde (0.85 sn'ye kadar)", "3", false, 0.4, true, 10],
+		["recover", "flop", "Karaya vurmuş: yerde çırpınıyor (1.1 sn; vurma fırsatı)", "4", true, 0.5, true, 10],
+		["stun", "stunned", "Parry sonrası sersemleme: düşmüş, yan yatıyor (döner)", "2-4", true, 0.5, true, 10],
+		["hurt", "hurt", "Vurulunca", "2", false, 0.2, true, 10],
+		["death", "death", "Ölüm (bitince söner)", "5-7", false, 0.7, true, 10],
+		["spawn", "spawn", "Işık sütunundan beliriş", "5", false, 0.4, false, 10],
+	])
+	_chars("dusman", "Virgo (başak, destek)", "virgo", CHAR_SIZE, _ranged_rows(
+		"Koruma büyüsü: iki elini dostuna doğru uzatır (0.75 sn, parlak bağ çizgisini efekt çizer). Uyarı rengi YOKTUR",
+		"Büyü tamamlanınca elleri açılır; yalnızken de aynı hareketle zayıf mermi atar"))
 	var g := "Burç düşmanı efektleri"
 	_add("efekt", g, "fx_balance_orb", "Libra'nın denge küresi: altın küre, alt ve üstünde küçük kefe topları (SAĞA doğru uçar; parry'lenince mavi-camgöbeği hâli de gerekir: ayrı çizim ya da renk değişimi)", 48, 48, "4", true, 0.4, CENTER, 10, false)
 	_add("efekt", g, "fx_water_puddle", "Aquarius'un su birikintisi: yerde yassı, 4.5 sn kalır, sonunda söner", 192, 48, "4", true, 0.6, "alt orta (zemin)", 10, false)
+	_add("efekt", g, "fx_ward", "Başak'ın koruma kalkanı: dostun çevresinde yeşilimsi, yarı saydam balon (ilk vuruşu yutar; çevresinde hafif parıltı, döner/nefes alır)", 80, 80, "4", true, 0.5, CENTER, 10, false)
 	_add("efekt", g, "fx_water_warning", "Aquarius'un dökeceği yeri gösteren kırmızı uyarı halkası (yerde yassı)", 192, 48, "4", true, 0.4, "alt orta (zemin)", 10, false)
 
 

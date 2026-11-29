@@ -78,7 +78,11 @@ var poison_dps := 0.0
 var _poison_acc := 0.0
 ## Moral (Leo'nun kükremesi): kalan süre. Varken düşmanın karar/saldırı tempoları `RALLY_TEMPO` kat hızlanır.
 var rally_t := 0.0
+## Koruma kalkanı (Başak verir): kalan süre. Varken gelen ilk vuruş tamamen yutulur (hasar, geri itme, sersemleme yok) ve kalkan patlar.
+var ward_t := 0.0
 
+const WARD_LIFE := 12.0
+const WARD_COLOR := Color(0.7, 1.0, 0.85)
 const RALLY_TEMPO := 1.35
 const RALLY_COLOR := Color(1.0, 0.72, 0.4)
 const BURN_INTERVAL := 0.6
@@ -123,6 +127,7 @@ func _physics_process(delta: float) -> void:
 	_tick_burn(delta)
 	_tick_poison(delta)
 	rally_t = maxf(rally_t - delta, 0.0)
+	ward_t = maxf(ward_t - delta, 0.0)
 	if dead:
 		return
 	velocity.y = minf(velocity.y + gravity * delta, 1200.0)
@@ -164,7 +169,7 @@ func _process(delta: float) -> void:
 		if tell_glow != null:
 			tell_glow.modulate.a = 0.7 + 0.25 * sin(Time.get_ticks_msec() / 45.0)
 		queue_redraw()
-	elif stun_t > 0.0 or poison_t > 0.0:
+	elif stun_t > 0.0 or poison_t > 0.0 or ward_t > 0.0:
 		queue_redraw()  # sersem yıldızları / zehir damlası çizimi (çizim gelince)
 	tint = Color(0.6, 0.8, 1.0) if stun_t > 0.0 else Color.WHITE
 	if burn_t > 0.0 and stun_t <= 0.0:
@@ -256,6 +261,19 @@ func is_stunned() -> bool:
 	return stun_t > 0.0
 
 
+## Koruma kalkanı verir (Başak). Süre dolunca ya da ilk vuruşta söner.
+func give_ward(duration: float = WARD_LIFE) -> void:
+	if dead:
+		return
+	ward_t = maxf(ward_t, duration)
+	RingFx.spawn(get_parent(), global_position, Color(WARD_COLOR, 0.9), 8.0, 40.0, 0.3)
+	queue_redraw()
+
+
+func has_ward() -> bool:
+	return ward_t > 0.0 and not dead
+
+
 ## Alt sınıflar bunu doldurur.
 func _ai(_delta: float) -> void:
 	pass
@@ -327,6 +345,10 @@ func _draw() -> void:
 			Art.draw(self, "fx_poison_drip", Rect2(-32.0, -32.0, 64.0, 64.0), now)
 		if _tell == Tell.RED:
 			Art.draw(self, "fx_tell_red", Rect2(-48.0, -48.0, 96.0, 96.0), now)
+		if ward_t > 0.0 and not Art.draw(self, "fx_ward", Rect2(-40.0, -44.0, 80.0, 80.0), now):
+			var a := 0.8 + 0.2 * sin(now * 7.0) if ward_t > 2.0 else 0.45 + 0.45 * sin(now * 30.0)
+			draw_circle(Vector2(0, -4), 36.0, Color(WARD_COLOR, 0.2))
+			draw_arc(Vector2(0, -4), 36.0, 0.0, TAU, 28, Color(WARD_COLOR, a), 4.0)
 	if not has_tell_symbol():
 		return
 	var pop := DamageNumber.pop_scale(_tell_age / TELL_POP_TIME)
@@ -363,6 +385,14 @@ func hit_from_front(hitbox: Hitbox) -> bool:
 func on_hit_by(hitbox: Hitbox) -> bool:
 	if dead:
 		return false
+	if ward_t > 0.0:
+		# Koruma kalkanı vuruşu yutar: hasar yok, ama kalkan da gider (Başak bir daha verene kadar).
+		ward_t = 0.0
+		RingFx.spawn(get_parent(), global_position, Color(WARD_COLOR, 0.95), 14.0, 58.0, 0.25)
+		BurstFx.spawn(get_parent(), global_position, WARD_COLOR, 8, 220.0)
+		Sfx.play("shield_break", -4.0, 1.3)
+		queue_redraw()
+		return true
 	var amount := hitbox.damage
 	if is_stunned():
 		amount = ceili(amount * 1.5)  # sersemlemiş düşman daha çok hasar alır
