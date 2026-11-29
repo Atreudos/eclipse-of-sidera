@@ -157,9 +157,9 @@ Kamera ayarları `fx/shake_camera.gd` dosyasının en üstündeki `@export` değ
 
 ## Bulmaca odaları (testler Godot'ta henüz koşulmadı)
 - Kat 1 hariç Hangi odanın bulmaca olduğu `game/story_floors.gd`'te statik yazılı (0-2 bulmaca/kat; kat 1 öğretici) (sıra 2) **düşmansız bir bulmaca odasıdır**: lobi, savaş, **bulmaca**, savaş, savaş, Gölge. Kapı bulmaca çözülünce açılır. Tür kata göre seçilir (`PuzzleLogic.kinds_for`), tohuma bağlı sabittir (`RunController.puzzle_kind_of`). 180 sn takılırsan kilit gevşer (ödül ve kırıntı yok).
-- Türler: **parry** (kule altın mermi atar, parry'le, mermi kuleye döner ve kristali yakar), **stars** (gösterilen yıldız sırasını kılıçla tekrarla), **simon / yıldız yankısı** (sıra tek tek büyür), **balance** (iki kule, iki kristal aynı anda yanık), **parkur** (platformlardaki 6 basınç plakasına süre dolmadan bas), **mix** (parry + yıldız sırası birlikte).
+- Türler: **parry** (kule altın mermi atar, parry'le, mermi kuleye döner ve kristali yakar), **stars** (gösterilen yıldız sırasını kılıçla tekrarla), **simon / yıldız yankısı** (sıra tek tek büyür), **balance** (iki kule, iki kristal aynı anda yanık), **parkur** (platformlardaki basınç plakalarına süre dolmadan bas; kat 9+ yedi plaka, `bulmaca_parkur_kule` yerleşimi ve plakalar SIRAYLA 1-2-3... basılır), **mix** (parry + yıldız sırası birlikte).
 - Çözünce kilitli ödül sandığı açılır ve ilk kez çözülen katta **Yıldız Kırıntısı** kazanılır (`Story` bayrağı `shard_f<kat>`, sayaç `shards`; Mira sorulunca sayıyı söyler).
-- Yerleşimler: `bulmaca_duz` (2000 px düz), `bulmaca_parkur` (2400 px, 6 platform). Savaş havuzunda yoktur. Test: `bulmaca`.
+- Yerleşimler: `bulmaca_duz` (2000 px düz), `bulmaca_parkur` (2400 px, 6 platform), `bulmaca_parkur_kule` (2700 px, 7 platform, kat 9+). Savaş havuzunda yoktur. Test: `bulmaca`.
 
 ## Hikâye zenginleştirme (testler Godot'ta henüz koşulmadı)
 - **Gölge'nin kat sonu sözleri:** her Gölge yenilgisinden sonra (kat 1-17) kısa bir konuşma açılır (`NpcTalk.umbra_after`). `RunController.story_enabled = false` ile kapatılır (testler kapatır).

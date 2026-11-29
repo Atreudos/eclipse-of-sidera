@@ -22,6 +22,9 @@ const PLATE_RADIUS := 44.0
 ## `_show_t` durumları: IDLE (ipucu yok), IDLE'dan büyük negatif (gösterimden önce duraklama), 0 ve üstü (gösteriliyor).
 const IDLE := -10.0
 
+## Bu kattan sonra parkur plakaları sırayla basılır (1, 2, 3...) ve zincir yedi platformdur.
+const ORDERED_FROM_FLOOR := 9
+
 const KINDS := ["parry", "stars", "simon", "balance", "parkur", "mix"]
 const KIND_TITLES := {
 	"parry": "PARRY ANAHTARI", "stars": "YILDIZ SIRASI", "simon": "YILDIZ YANKISI",
@@ -73,8 +76,10 @@ static func pick_kind(floor_no: int, rng: RandomNumberGenerator) -> String:
 
 
 ## Türün oda yerleşimi: parkur platform zinciri ister, diğerleri düz geniş oda.
-static func layout_for_kind(kind_name: String) -> String:
-	return "bulmaca_parkur" if kind_name == "parkur" else "bulmaca_duz"
+static func layout_for_kind(kind_name: String, floor_no: int = 1) -> String:
+	if kind_name != "parkur":
+		return "bulmaca_duz"
+	return "bulmaca_parkur_kule" if floor_no >= ORDERED_FROM_FLOOR else "bulmaca_parkur"
 
 
 ## Tür ve kata göre tarif: {"kind", "lanes": ["L"/"R"], "hits", "balance", "window", "interval", "stars", "grow", "plates", "plate_time"}
@@ -96,8 +101,9 @@ static func spec_for(floor_no: int, kind_name: String) -> Dictionary:
 			s["balance"] = true
 			s["window"] = 6.5
 		"parkur":
-			s["plates"] = 6
-			s["plate_time"] = clampf(18.0 - 0.3 * float(f), 12.0, 18.0)
+			s["plates"] = 6 if f < ORDERED_FROM_FLOOR else 7
+			s["ordered"] = f >= ORDERED_FROM_FLOOR
+			s["plate_time"] = clampf(18.0 - 0.3 * float(f), 12.0, 18.0) + (4.0 if f >= ORDERED_FROM_FLOOR else 0.0)
 		"mix":
 			s["lanes"] = ["L"]
 			s["hits"] = 2
@@ -321,6 +327,8 @@ func _tick_plates(delta: float) -> void:
 		for i in plates.size():
 			if plate_lit[i]:
 				continue
+			if bool(spec.get("ordered", false)) and i > 0 and not plate_lit[i - 1]:
+				continue  # sıralı parkurda yalnız sıradaki plaka yanar
 			var world := to_global(plates[i])
 			if absf(_player.global_position.x - world.x) < PLATE_RADIUS and absf(feet - world.y) < 18.0 and _player.is_on_floor():
 				plate_lit[i] = true
@@ -355,5 +363,8 @@ func _draw() -> void:
 			draw_rect(Rect2(plates[i].x - PLATE_RADIUS, plates[i].y - 6.0, PLATE_RADIUS * 2.0, 8.0), base.lightened(0.2), false, 2.0)
 			if lit:
 				draw_circle(Vector2(plates[i].x, plates[i].y - 10.0), 26.0, Color(base, 0.18))
+		if bool(spec.get("ordered", false)):
+			var next_up := not lit and (i == 0 or plate_lit[i - 1])
+			GameFont.draw_centered(self, str(i + 1), plates[i] + Vector2(0.0, -34.0), 26, Color(1.0, 0.82, 0.3, 1.0 if (lit or next_up) else 0.45))
 	if _plate_clock >= 0.0:
 		GameFont.draw_centered(self, "%.1f" % _plate_clock, Vector2(width * 0.5, 150.0), 56, Color(1.0, 0.82, 0.3, 0.9))

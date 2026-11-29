@@ -209,7 +209,7 @@ func layout_for(room_index: int) -> String:
 			return RoomLayouts.BOSS_ID
 	var pk := puzzle_kind_of(room_index)
 	if pk != "":
-		return PuzzleLogic.layout_for_kind(pk)
+		return PuzzleLogic.layout_for_kind(pk, int(loc["floor"]))
 	if int(loc["floor"]) == 1 and int(loc["slot"]) == 1:
 		return FIRST_LAYOUT
 	var avoid := layout_for(room_index - 1) if int(loc["slot"]) > 1 else ""

@@ -55,6 +55,12 @@ const LAYOUTS := {
 		"platforms": [[260, 520, 200], [560, 440, 200], [880, 360, 200], [1220, 440, 200], [1540, 520, 200], [1860, 440, 200]],
 		"spawns": [],
 	},
+	# Zor parkur (kat 9+): yedi platform, iki kez yükselip iner; plakalar SIRAYLA basılır.
+	"bulmaca_parkur_kule": {
+		"width": 2700,
+		"platforms": [[240, 530, 190], [540, 450, 180], [840, 370, 180], [1140, 520, 180], [1440, 440, 180], [1740, 360, 180], [2040, 520, 220]],
+		"spawns": [],
+	},
 	# Lobi: her katın ilk odası. Düz zemin, platform ve doğma noktası yok; dükkân `shop_x` konumunda durur.
 	"lobi": {
 		"width": 2100,

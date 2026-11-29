@@ -8849,7 +8849,7 @@ func _puzzle_room(kind_name: String, floor_n: int, seed_v: int) -> Room:
 	rng.seed = seed_v
 	var enemies := Node2D.new()
 	_world.add_child(enemies)
-	room.build(7, 0.0, PuzzleLogic.layout_for_kind(kind_name), enemies, rng, [], {"kind": FloorPlan.Kind.COMBAT, "floor": floor_n, "slot": 3, "puzzle": kind_name, "left_wall": true})
+	room.build(7, 0.0, PuzzleLogic.layout_for_kind(kind_name, floor_n), enemies, rng, [], {"kind": FloorPlan.Kind.COMBAT, "floor": floor_n, "slot": 3, "puzzle": kind_name, "left_wall": true})
 	return room
 
 
@@ -8860,7 +8860,7 @@ func _test_puzzles() -> void:
 	var saved_slot: Variant = GameState.slot
 	GameState.slot = null
 	# --- Yerleşimler ve tarifler
-	for id in ["bulmaca_duz", "bulmaca_parkur"]:
+	for id in ["bulmaca_duz", "bulmaca_parkur", "bulmaca_parkur_kule"]:
 		check(RoomLayouts.problems(id).is_empty(), "%s: yerleşim kurallara uyuyor %s" % [id, RoomLayouts.problems(id)])
 		check(not (id in RoomLayouts.ids()) and (id in RoomLayouts.all_ids()), "%s: savaş havuzunda yok" % id)
 	for f in range(1, 19):
@@ -8871,11 +8871,23 @@ func _test_puzzles() -> void:
 				"parry": ok = (sp["lanes"] as Array).size() == 1 and int(sp["hits"]) >= 1
 				"stars", "simon": ok = int(sp["stars"]) >= 3 and int(sp["stars"]) <= 6
 				"balance": ok = (sp["lanes"] as Array).size() == 2 and bool(sp["balance"]) and float(sp["window"]) > 3.0
-				"parkur": ok = int(sp["plates"]) == 6 and float(sp["plate_time"]) >= 11.0
+				"parkur": ok = int(sp["plates"]) == (6 if f < PuzzleLogic.ORDERED_FROM_FLOOR else 7) and float(sp["plate_time"]) >= 11.0 and bool(sp["ordered"]) == (f >= PuzzleLogic.ORDERED_FROM_FLOOR)
 				"mix": ok = (sp["lanes"] as Array).size() == 1 and int(sp["stars"]) >= 4
 			check(ok, "kat %d %s: tarif geçerli" % [f, k])
 			check(k in PuzzleLogic.KINDS and PuzzleLogic.KIND_TITLES.has(k), "%s: tür ve başlık tanımlı" % k)
 	check(RoomLayouts.platform_rects("bulmaca_parkur").size() >= 6, "parkur yerleşiminde 6 platform var (plaka sayısı)")
+	check(RoomLayouts.platform_rects("bulmaca_parkur_kule").size() >= 7, "zor parkurda 7 platform var")
+	check(PuzzleLogic.layout_for_kind("parkur", 8) == "bulmaca_parkur" and PuzzleLogic.layout_for_kind("parkur", 9) == "bulmaca_parkur_kule" and PuzzleLogic.layout_for_kind("parry", 12) == "bulmaca_duz", "parkur yerleşimi kata göre")
+	# Erişilebilirlik: zıplama ~105 px yükselir; komşu platformlar arası yükselti <= 90, yatay boşluk <= 170
+	for id in ["bulmaca_parkur", "bulmaca_parkur_kule"]:
+		var pr := RoomLayouts.platform_rects(id)
+		var reach_ok := true
+		for i in range(1, pr.size()):
+			var rise := pr[i - 1].position.y - pr[i].position.y
+			var gap := pr[i].position.x - pr[i - 1].end.x
+			if rise > 90.0 or gap > 170.0:
+				reach_ok = false
+		check(reach_ok, "%s: platformlar zıplayarak erişilebilir" % id)
 	# --- Planlama: her katın 3. odası (sıra 2) bulmaca, kat 1 hariç; tohuma bağlı sabit
 	var run := _start_run(2468, true)
 	await _frames(5)
@@ -9019,6 +9031,25 @@ func _test_puzzles() -> void:
 	lg5._check_solved()
 	check(lg5.is_solved, "parkur: hepsi yanınca çözülür")
 	room5.queue_free()
+	await _frames(2)
+	# --- Sıralı parkur (kat 9+): 3. plakaya önce basmak işe yaramaz, 1. plaka yanar, sonra 2.
+	var room5b := _puzzle_room("parkur", 12, 4)
+	var lg5b: PuzzleLogic = room5b.puzzle
+	check(lg5b.plates.size() == 7 and bool(lg5b.spec["ordered"]), "sıralı parkur: 7 plaka")
+	room5b.begin_encounter(0.0)
+	p.global_position = room5b.to_global(lg5b.plates[2]) + Vector2(0.0, -40.0)
+	p.velocity = Vector2.ZERO
+	await _frames(40)
+	check(not lg5b.plate_lit[2] and lg5b._plate_clock < 0.0, "sıralı parkur: sırasız plaka yanmaz")
+	p.global_position = room5b.to_global(lg5b.plates[0]) + Vector2(0.0, -40.0)
+	p.velocity = Vector2.ZERO
+	await _wait_until_real(func() -> bool: return lg5b.plate_lit[0], 3.0)
+	check(lg5b.plate_lit[0] and not lg5b.plate_lit[1], "sıralı parkur: önce 1. plaka yanar")
+	p.global_position = room5b.to_global(lg5b.plates[1]) + Vector2(0.0, -40.0)
+	p.velocity = Vector2.ZERO
+	await _wait_until_real(func() -> bool: return lg5b.plate_lit[1], 3.0)
+	check(lg5b.plate_lit[1], "sıralı parkur: sonra 2. plaka yanar")
+	room5b.queue_free()
 	await _frames(2)
 	# --- Takılırsan: kilit gevşer, ödül yok
 	var room6 := _puzzle_room("parry", 4, 9)
