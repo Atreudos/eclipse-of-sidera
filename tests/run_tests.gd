@@ -1489,12 +1489,15 @@ func _test_wall_jump() -> void:
 	check(p._wall_sliding and p.velocity.y <= Player.WALL_SLIDE_SPEED + 1.0, "eldivenle duvarda yavaş kayıyor (vy %.0f)" % p.velocity.y)
 	check(p.pick_animation() == "wall_slide", "kayarken wall_slide animasyonu")
 	p.intent.jump_pressed = true
+	p.intent.jump_held = true  # basılı tutulmazsa değişken zıplama kesmesi hızı yarıya indirir
 	await get_tree().physics_frame
 	await get_tree().physics_frame
 	check(p.velocity.x < -100.0 and p.velocity.y < -300.0, "duvardan zıplayınca karşı yöne sekiyor (%.0f, %.0f)" % [p.velocity.x, p.velocity.y])
 	check(p.facing == -1, "sekince duvardan uzağa bakıyor")
 	p.intent.move_x = 0.0
-	await _frames(60)
+	p.intent.jump_held = false
+	p.intent.jump_pressed = false
+	await _frames(150)
 	check(p.is_on_floor(), "sekmeden sonra yere indi")
 
 
@@ -8239,6 +8242,8 @@ func _run_to_boss_room(run: RunController, floor_no: int) -> Room:
 			# Dalganın hepsi doğsun (bekleyen işaret kalmasın); yoksa geç doğanlar sonraki odaya sızar.
 			await _wait_until(func() -> bool: return room.pending_count() == 0 and room.alive_count() > 0, 400)
 			run.skip_room()
+			if room.key_needed and not room.key_taken:
+				room.give_key()  # anahtar odası olan katlarda (ör. kat 4 oda 3) kapı anahtarsız açılmaz
 			await _frames(3)
 		await _walk_to_next_room(run)
 	return run.current_room()
@@ -8937,12 +8942,14 @@ func _test_puzzles() -> void:
 	# --- Yıldız sırası
 	var room2 := _puzzle_room("stars", 5, 8)
 	var lg: PuzzleLogic = room2.puzzle
-	check(lg.stars.size() == 3 and lg.seq.size() == 3, "yıldız sırası: 3 yıldız, 3 adım")
+	var n_star := clampi(3 + (5 - 1) / 4, 3, 6)  # kat 5: kata göre artan yıldız sayısı
+	check(lg.stars.size() == n_star and lg.seq.size() == n_star, "yıldız sırası: kat 5'te %d yıldız, %d adım" % [n_star, n_star])
 	var sorted_seq := lg.seq.duplicate()
 	sorted_seq.sort()
-	check(sorted_seq == [0, 1, 2], "sıra her yıldızı bir kez içerir")
+	var expected_seq: Array = range(n_star)
+	check(sorted_seq == expected_seq, "sıra her yıldızı bir kez içerir")
 	var wrong_i := -1
-	for i in 3:
+	for i in n_star:
 		if i != lg.seq[0]:
 			wrong_i = i
 			break
@@ -9000,6 +9007,8 @@ func _test_puzzles() -> void:
 	await _wait_until_real(func() -> bool: return lg5.plate_lit[0], 3.0)
 	check(lg5.plate_lit[0] and lg5._plate_clock > 0.0, "parkur: plakaya basınca yanar ve süre başlar")
 	lg5._plate_clock = 0.05
+	p.global_position = plate_world + Vector2(-4000.0, -40.0)  # plakadan çekil; yoksa süre bitince hemen yeniden yanar
+	p.velocity = Vector2.ZERO
 	await _frames(12)
 	check(not lg5.plate_lit[0] and lg5._plate_clock < 0.0, "parkur: süre dolunca plakalar söner")
 	for i in 6:
@@ -9015,9 +9024,9 @@ func _test_puzzles() -> void:
 	await _wait_until_real(func() -> bool: return room6.is_cleared(), 3.0)
 	check(room6.is_cleared() and room6.puzzle_assisted and room6.reward_chest.locked and not Story.has("shard_f4"), "uzun takılınca oda yardımla açılır, ödül ve kırıntı yok")
 	room6.queue_free()
-	p.queue_free()
-	sword.queue_free()
-	proj.queue_free()
+	for n in [p, sword, proj]:
+		if is_instance_valid(n):
+			n.queue_free()
 	GameState.slot = saved_slot
 	Story.reset_fallback()
 	Chest.opened_ids = {}
