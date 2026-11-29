@@ -10216,6 +10216,19 @@ func _test_art_hooks() -> void:
 	var ctl := Control.new()
 	_world.add_child(ctl)
 	check(Art.has("ui_heart_break") and Art.frame_count("ui_heart_break") == 1, "sahte doku tek kare")
+	# Düşman doğma animasyonu: çizim yokken yok, varken kısa süre oynar ve biter
+	var te0 := TAURUS.instantiate() as Taurus
+	_world.add_child(te0)
+	check(te0._spawn_left == 0.0, "doğma çizimi yokken doğma animasyonu yok")
+	te0.queue_free()
+	Art.override["taurus_spawn"] = tex
+	var te1 := TAURUS.instantiate() as Taurus
+	_world.add_child(te1)
+	te1.global_position = Vector2(900.0, 612.0)
+	check(te1._spawn_left > 0.0, "doğma çizimi varken doğma animasyonu başlar (%.2f sn)" % te1._spawn_left)
+	await _frames(70)
+	check(te1._spawn_left == 0.0, "doğma animasyonu süre sonunda biter")
+	te1.queue_free()
 	Art.reset()
 	check(not Art.has("fx_hit_spark"), "Art.reset geçici dokuları temizler")
 	p.queue_free()

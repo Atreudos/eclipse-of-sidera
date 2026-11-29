@@ -35,6 +35,7 @@ const ANIM_SPEC := {
 	"stun": {"fps": 8.0, "loop": true, "fallback": "hurt"},
 	"hurt": {"fps": 12.0, "loop": false, "fallback": "idle"},
 	"death": {"fps": 10.0, "loop": false, "fallback": "hurt"},
+	"spawn": {"fps": 12.0, "loop": false, "fallback": "idle"},
 }
 
 @export var max_hp: int = 3
@@ -62,6 +63,8 @@ var nav: PlatformNav
 var _tell := Tell.NONE
 ## Uyarı başlayalı geçen süre (görsel animasyon için).
 var _tell_age := 0.0
+## Doğma animasyonu (`spawn` çizimi varsa) bu kadar sn oynar; yoksa 0.
+var _spawn_left := 0.0
 ## Görünürlük çarpanı (0 = görünmez). Scorpius'un gölge adımı kullanır.
 var visual_alpha := 1.0
 ## Çizime kalıcı renk çarpanı (durum renklerinin üstüne biner). Gölge Klonu kullanır.
@@ -102,6 +105,8 @@ func _ready() -> void:
 	health = max_hp
 	nav = PlatformNav.new(self)
 	add_to_group("enemies")
+	if anim != null and anim.has_anim("spawn"):
+		_spawn_left = clampf(anim.duration_of("spawn"), 0.2, 1.0)
 	set_tell(Tell.NONE)
 	_apply_tuning()
 
@@ -113,6 +118,7 @@ func max_jump_height() -> float:
 func _physics_process(delta: float) -> void:
 	if dead or TimeStop.active:
 		return  # zaman durduysa düşman donar (Satürn'ün Kum Saati)
+	_spawn_left = maxf(_spawn_left - delta, 0.0)
 	_find_target()
 	_tick_burn(delta)
 	_tick_poison(delta)
@@ -172,7 +178,7 @@ func _process(delta: float) -> void:
 	tint *= base_tint
 	tint.a = visual_alpha
 	anim.set_paused(TimeStop.active and not dead)
-	anim.play(pick_animation())
+	anim.play("spawn" if _spawn_left > 0.0 and not dead else pick_animation())
 	super._process(delta)
 
 
