@@ -10047,6 +10047,30 @@ func _test_new_events() -> void:
 	check(StoryFloors.end_event(1) == "" and StoryFloors.end_event(18) == "", "olaysız katlar boş")
 	check(StoryFloors.lobby_event(15) == "dogum" and StoryFloors.event_npc("dogum") == "umbra", "doğum günü lobi olayı: Umbra")
 	check(Dialogue.problems(StoryFloors.event_dialogue("dogum")).is_empty(), "doğum günü konuşması geçerli")
+	for ev in ["portre", "parola", "sigorta"]:
+		check(Dialogue.problems(StoryFloors.event_dialogue(ev)).is_empty() and NpcTalk.NPCS.has(StoryFloors.event_npc(ev)) and NpcExtra.has(StoryFloors.event_npc(ev)), "lobi olayı %s: konuşma geçerli, karakter tanımlı" % ev)
+	check(StoryFloors.lobby_event(6) == "portre" and StoryFloors.lobby_event(8) == "parola" and StoryFloors.lobby_event(16) == "sigorta", "yeni lobi olayları: kat 6, 8, 16")
+	# Ressam: altın yetmezse fail düğümü; yeterse öder, can verir
+	var pp := _spawn_player(300.0)
+	pp.gold = 20
+	pp.health = 1
+	var pmenu := DialogueMenu.new()
+	get_tree().root.add_child(pmenu)
+	await _frames(2)
+	pmenu.talk(pp, StoryFloors.event_dialogue("portre"), "Ressam")
+	var pguard := 0
+	while pmenu.is_open and pmenu.node_id != "b" and pguard < 20:
+		pmenu._advance()
+		pmenu._advance()
+		pguard += 1
+	pmenu.cursor = 0
+	pmenu._advance()
+	pmenu._advance()
+	check(pp.gold == 10 and pp.health >= 2 and Story.has("ev_portre"), "ressam: 10 altın ödendi, can verdi, olay işaretlendi (altın %d)" % pp.gold)
+	pmenu.close()
+	pmenu.queue_free()
+	pp.queue_free()
+	Story.reset_fallback()
 	# Altın yağmuru
 	var p := _spawn_player(300.0)
 	var room := _puzzle_room("parry", 7, 5)

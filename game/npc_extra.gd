@@ -5,7 +5,7 @@ extends RefCounted
 ## Düğüm anahtarları (DialogueMenu): gold/gold_flag, dopamin/dopamin_flag/dopamin_repeat, heal/heal_flag, sfx;
 ## seçenek anahtarları: cancel (Q), pay (altın öder), fail (yetmezse düğüm).
 
-const IDS := ["kedi", "fare", "memur", "asansor", "muzisyen", "balikci"]
+const IDS := ["kedi", "fare", "memur", "asansor", "muzisyen", "balikci", "ressam", "kapici", "sigortaci"]
 
 
 static func has(id: String) -> bool:
@@ -26,6 +26,12 @@ static func dialogue(id: String) -> Dictionary:
 			return _muzisyen()
 		"balikci":
 			return _balikci()
+		"ressam":
+			return _ressam()
+		"kapici":
+			return _kapici()
+		"sigortaci":
+			return _sigortaci()
 	return Dialogue.linear("", ["..."])
 
 
@@ -121,4 +127,56 @@ static func _balikci() -> Dictionary:
 		"crack": {"text": "*Çatlağa baktın. Çatlak da sana baktı. Aranızda bir şey oldu ama adını koyamadık.*", "next": "b"},
 		"no": {"text": "Gönlün bilir. Ben çorbayı kendim içerim, ağlamam.", "next": "end"},
 		"done": {"text": "*Balıkçı olta ucundaki eski çizmeye 'sonunda' diye fısıldıyor.*", "next": "end"},
+	}}
+
+
+## Gezgin Ressam (kat 6 lobisi): portre çizer; sonuç hep bir dikdörtgen.
+static func _ressam() -> Dictionary:
+	var done := Story.has("ev_portre")
+	return {"speaker": "Gezgin Ressam", "start": "done" if done else "a", "nodes": {
+		"a": {"text": "*Elinde fırça, önünde tuval. Tuval boş ama çok emin bakıyor.*", "next": "b"},
+		"b": {"text": "Portre çizeyim mi? 10 altın. Modeller genelde hayatta kalır.", "choices": [
+			{"text": "Çiz (10 altın)", "pay": 10, "next": "yes", "fail": "poor"},
+			{"text": "Tablodaki boşluğa bak", "next": "look"},
+			{"text": "Çizme", "next": "no", "cancel": true}]},
+		"yes": {"text": "*Ressam beş dakika sessizce çizdi. Tuvalde beyaz bir dikdörtgen var.* Eser adı: 'Sen'. Bence çok benziyor.", "sfx": "heal", "heal": 1, "heal_flag": "hl_portre", "dopamin": 7, "dopamin_flag": "dp_portre", "dopamin_repeat": false, "set_before": "ev_portre", "next": "end"},
+		"look": {"text": "*Boşluğa baktın. Boşluk fena değildi. Ressam 'minimalizm' dedi.*", "next": "b"},
+		"poor": {"text": "Altının yok mu? Sanatçı da yok bu kuleden kazanç. Seni gönlümde çizerim.", "next": "end"},
+		"no": {"text": "*Ressam fırçayı kulağına taktı.* Anlıyorum. Herkes bir gün kendisiyle yüzleşmeye hazır olmaz.", "next": "end"},
+		"done": {"text": "*Ressam yine aynı dikdörtgeni çiziyor. 'Seri üretim,' diyor.*", "next": "end"},
+	}}
+
+
+## Kapıcı (kat 8 lobisi): parola sorar; doğru cevap oyunun adıdır.
+static func _kapici() -> Dictionary:
+	var done := Story.has("ev_parola")
+	return {"speaker": "Kapıcı", "start": "done" if done else "a", "nodes": {
+		"a": {"text": "*Kapısız bir duvarın önünde duran, şapkalı bir kapıcı.* Dur! Parola?", "next": "b"},
+		"b": {"text": "Parolayı söylersen geçmene gerek yok, ama ödül veririm.", "choices": [
+			{"text": "Sidera", "next": "right"},
+			{"text": "Umbra", "next": "wrong"},
+			{"text": "Lütfen", "next": "wrong2"},
+			{"text": "Parolayı bilmiyorum", "next": "no", "cancel": true}]},
+		"right": {"text": "*Kapıcı alnına vurdu.* DOĞRU! Kimse bilmezdi. Ben de bilmiyordum, listede yazıyor. Al bakalım.", "sfx": "coin", "gold": 8, "gold_flag": "gd_parola", "dopamin": 6, "dopamin_flag": "dp_parola", "dopamin_repeat": false, "set_before": "ev_parola", "next": "end"},
+		"wrong": {"text": "Umbra mı? O benim patronum, parola değil. Ama kulağa doğru geldi, bir daha dene.", "next": "b"},
+		"wrong2": {"text": "'Lütfen' nazik ama parola değil. Yine de puan kazandın. Bir daha dene.", "next": "b"},
+		"no": {"text": "Bilmeyen girmesin, bilen de girmesin. Kural bu, ben koymadım.", "next": "end"},
+		"done": {"text": "*Kapıcı sana selam durdu. Duvar hâlâ duvar.*", "next": "end"},
+	}}
+
+
+## Sigortacı (kat 16 lobisi): kuleye karşı sigorta satar; poliçe hep geçersizdir.
+static func _sigortaci() -> Dictionary:
+	var done := Story.has("ev_sigorta")
+	return {"speaker": "Kule Sigortacısı", "start": "done" if done else "a", "nodes": {
+		"a": {"text": "*Kravatlı bir gölge, elinde kalın bir dosya.* Kulede kaç kat kaldı, biliyor musun? Ben biliyorum. Sigorta lazım.", "next": "b"},
+		"b": {"text": "Can sigortası: 15 altın. Poliçe: 400 sayfa. Özet: 'Belki'.", "choices": [
+			{"text": "Sigortalan (15 altın)", "pay": 15, "next": "yes", "fail": "poor"},
+			{"text": "Poliçeyi oku", "next": "read"},
+			{"text": "Sigortalanmam", "next": "no", "cancel": true}]},
+		"yes": {"text": "*İmzayı attın. Sigortacı hemen bir bandaj uzattı.* Hasar anında ödeme: 3 can. Ek maddeler için bana ulaşma.", "sfx": "heal", "heal": 3, "heal_flag": "hl_sigorta", "dopamin": 9, "dopamin_flag": "dp_sigorta", "dopamin_repeat": false, "set_before": "ev_sigorta", "next": "end"},
+		"read": {"text": "*Poliçenin 399. sayfasında: 'Kule dahil değildir.'* Küçük harfle yazdık ki mutlu kalasın.", "next": "b"},
+		"poor": {"text": "Altın yok mu? O zaman 'sigortasız kahraman' paketi, bedava: hiçbir şey.", "next": "end"},
+		"no": {"text": "Sigortasız yaşamak cesaret ister. Ya da hesap bilmemek. İkisi de güzel.", "next": "end"},
+		"done": {"text": "*Sigortacı dosyanı arşive kaldırdı. Kapakta 'HASAR YOK (HENÜZ)' yazıyor.*", "next": "end"},
 	}}

@@ -71,9 +71,9 @@ const END_EVENTS := {7: "gold_rain", 10: "rockfall", 11: "blackout", 14: "wind"}
 
 
 ## Lobide gerçekleşen tek seferlik olaylar: kat -> olay kimliği.
-const LOBBY_EVENTS := {3: "keman", 9: "yazi_tura", 12: "balik", 13: "anket", 15: "dogum"}
+const LOBBY_EVENTS := {3: "keman", 6: "portre", 8: "parola", 9: "yazi_tura", 12: "balik", 13: "anket", 15: "dogum", 16: "sigorta"}
 ## Olayı yürüten karakter (lobide durur).
-const EVENT_NPC := {"yazi_tura": "umbra", "anket": "asansor", "dogum": "umbra", "keman": "muzisyen", "balik": "balikci"}
+const EVENT_NPC := {"yazi_tura": "umbra", "anket": "asansor", "dogum": "umbra", "keman": "muzisyen", "balik": "balikci", "portre": "ressam", "parola": "kapici", "sigorta": "sigortaci"}
 
 ## Kat adları (kat kartında altyazı).
 const FLOOR_TITLES := [
@@ -124,6 +124,12 @@ static func event_dialogue(id: String) -> Dictionary:
 			return NpcExtra.dialogue("muzisyen")
 		"balik":
 			return NpcExtra.dialogue("balikci")
+		"portre":
+			return NpcExtra.dialogue("ressam")
+		"parola":
+			return NpcExtra.dialogue("kapici")
+		"sigorta":
+			return NpcExtra.dialogue("sigortaci")
 		"dogum":
 			return {"speaker": "Umbra", "start": "done" if done else "a", "nodes": {
 				"a": {"text": "*Umbra başında kâğıttan bir külahla köşede oturuyor.* Bugün doğum günüm. Bilmiyordum, az önce hesapladım.", "next": "b"},
