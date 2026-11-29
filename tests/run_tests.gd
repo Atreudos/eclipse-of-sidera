@@ -175,6 +175,7 @@ func _run_all() -> void:
 		"etkilesim_hakemi": _test_interact_arbiter,
 		"olay_cizelgesi": _test_story_schedule,
 		"yeni_olaylar": _test_new_events,
+		"f_tusu": _test_clear_key,
 		"cizim_kancalari": _test_art_hooks,
 		"konusma_dugumleri": _test_dialogue_nodes,
 		"parkur_ogeleri": _test_parkour_parts,
@@ -2283,6 +2284,30 @@ func _test_god_mode() -> void:
 	run._unhandled_key_input(_f_key(KEY_F6))
 	check(run.current_room().is_cleared(), "F6 odayı temizledi")
 	run.queue_free()
+
+
+func _test_clear_key() -> void:
+	await _new_world("F tuşu: odadaki tüm düşmanlar ölür, kalan dalgalar iptal olur (normal koşu + sınırsız kip)")
+	var run := _start_run(31)
+	await _wait_until(func() -> bool: return run.current_room().alive_count() > 0, 200)
+	var room := run.current_room()
+	check(room.alive_count() > 0 and not room.is_cleared(), "F öncesi: düşman var, oda temiz değil")
+	run._unhandled_key_input(_f_key(KEY_F))
+	await _frames(4)
+	check(room.alive_count() == 0 and room.is_cleared() and room._pending == 0, "F: tüm düşmanlar öldü, oda temiz, bekleyen dalga yok")
+	run.queue_free()
+	await _frames(2)
+	var en := (load("res://levels/endless.tscn") as PackedScene).instantiate() as EndlessRun
+	en.seed_value = 31
+	(en.get_node("Player") as Player).scripted = true
+	_world.add_child(en)
+	await _wait_until(func() -> bool: return en.arena.alive_count() > 0, 300)
+	var w0 := en.wave
+	en._unhandled_key_input(_f_key(KEY_F))
+	await _frames(4)
+	check(en.wave == w0 + 1 or en.arena.alive_count() == 0, "F sınırsız kipte dalgayı bitirir ve sonrakine geçer (dalga %d -> %d)" % [w0, en.wave])
+	check(get_tree().get_nodes_in_group("enemies").filter(func(e): return not e.dead).is_empty(), "F sınırsız kipte hiç canlı düşman bırakmaz")
+	en.queue_free()
 
 
 # ------------------------------------------------------------------ eşyalar, yemek, altın, zaman durdurma

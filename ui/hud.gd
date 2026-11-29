@@ -134,7 +134,7 @@ func _build() -> void:
 	root.add_child(hud_art)
 
 	_hint_label = _make_label(root, Vector2(24, 682), 14)
-	_hint_label.text = "A/D hareket  Space zıpla  Shift dash  K parry  J / I silahlar  W / S nişan  Tab envanter  R yeniden  F3 debug  F4 deneme modu  F5 eşya menüsü"
+	_hint_label.text = "A/D hareket  Space zıpla  Shift dash  K parry  J / I silahlar  W / S nişan  Tab envanter  R yeniden  F3 debug  F4 deneme modu  F5 eşya menüsü  F odayı temizle"
 	_hint_label.modulate = Color(1, 1, 1, 0.55)
 	rhythm_bar = RhythmBar.new()
 	rhythm_bar.name = "RhythmBar"
