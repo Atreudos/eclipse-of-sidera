@@ -5,7 +5,8 @@ extends GameMenu
 ## Düğüm anahtarı `fx: "confetti"` konfeti patlatır.
 
 const CPS := 55.0
-const PANEL_H := 270.0
+const PANEL_H := 330.0
+const MIN_PANEL_H := 130.0
 
 var data: Dictionary = {}
 var speaker := ""
@@ -180,7 +181,11 @@ func _draw() -> void:
 	var w := _w()
 	var h := _h()
 	draw_rect(Rect2(0, 0, w, h), Color(0, 0, 0, 0.35))
-	var panel := Rect2(60.0, h - PANEL_H - 30.0, w - 120.0, PANEL_H)
+	# Panel yüksekliği içeriğe göre: tüm metnin satırları + (varsa) seçenekler; boş kalan alan olmasın.
+	var full_lines := GameFont.wrap(_text(), 24, w - 120.0 - 80.0)
+	var below := 40.0 if _choices.is_empty() else 22.0 + 30.0 * float(_choices.size())
+	var ph := clampf(34.0 + 30.0 * float(maxi(full_lines.size(), 1)) + below, MIN_PANEL_H, PANEL_H)
+	var panel := Rect2(60.0, h - ph - 30.0, w - 120.0, ph)
 	draw_rect(panel, Color(0.05, 0.04, 0.09, 0.95))
 	draw_rect(panel, Color(1.0, 0.76, 0.38, 0.7), false, 2.0)
 	_draw_message(Vector2(w * 0.5, panel.position.y - 44.0))
@@ -190,10 +195,10 @@ func _draw() -> void:
 		draw_rect(tag, Color(1.0, 0.76, 0.38, 0.7), false, 2.0)
 		GameFont.draw_centered(self, speaker, tag.get_center(), 24, GameFont.YELLOW)
 	var text := _text().substr(0, int(shown))
-	var lines := GameFont.wrap(text, 24, panel.size.x - 60.0)
+	var lines := GameFont.wrap(text, 24, panel.size.x - 80.0)
 	var y := panel.position.y + 44.0
 	for l in lines:
-		GameFont.draw_centered(self, l, Vector2(panel.get_center().x, y), 24, GameFont.WHITE)
+		GameFont.draw_left(self, l, Vector2(panel.position.x + 40.0, y), 24, GameFont.WHITE)
 		y += 30.0
 	if _typing_done():
 		if _choices.is_empty():
@@ -205,4 +210,4 @@ func _draw() -> void:
 				var sel := i == cursor
 				var col := GameFont.YELLOW if sel else GameFont.WHITE
 				var label := ("> " if sel else "  ") + str((_choices[i] as Dictionary).get("text", ""))
-				GameFont.draw_centered(self, label, Vector2(panel.get_center().x, cy + 30.0 * i + 12.0), 22, col)
+				GameFont.draw_left(self, label, Vector2(panel.position.x + 40.0, cy + 30.0 * i + 12.0), 22, col)
