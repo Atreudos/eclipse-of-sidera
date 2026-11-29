@@ -122,6 +122,12 @@ Gerçek tuş girdileriyle uçtan uca duman testi (menü -> yeni kayıt -> oyun -
 godot --headless --fixed-fps 60 --path . res://tools/e2e_flow.tscn
 ```
 
+Tam koşu botu (18 katı da geçer: odaları atlar, ödülü alır, kat geçidinden iner, son katta zafer ekranını bekler; takılırsa `TAKILDI` yazar):
+
+```
+godot --headless --fixed-fps 60 --path . res://tools/playthrough.tscn
+```
+
 Betik derleme kontrolü (tüm `.gd` dosyalarını yükler, hata varsa listeler):
 
 ```
