@@ -8,6 +8,8 @@ extends Node2D
 ##   balance  İki kule iki yandan atar; iki kristal AYNI ANDA yanık olmalı (kristal `window` sn sonra söner).
 ##   parkur   Platformlardaki basınç plakalarının hepsine `plate_time` sn içinde bas (ilk plakadan itibaren sayar). Süre dolarsa plakalar söner.
 ##   mix      Sol şerit (parry) + yıldız sırası birlikte.
+##   lights   IŞIK ZİNCİRİ: bir yıldıza vurmak onu ve iki KOMŞUSUNU çevirir (yanıksa söner, sönükse yanar). Hepsini yak.
+##   sum      TOPLAM: yıldızlarda sayılar var; yakılanların toplamı HEDEF sayıya eşit olmalı. Aşarsan hepsi söner.
 
 signal solved
 signal progress(text: String)
@@ -25,10 +27,10 @@ const IDLE := -10.0
 ## Bu kattan sonra parkur plakaları sırayla basılır (1, 2, 3...) ve zincir yedi platformdur.
 const ORDERED_FROM_FLOOR := 9
 
-const KINDS := ["parry", "stars", "simon", "balance", "parkur", "mix"]
+const KINDS := ["parry", "stars", "simon", "balance", "parkur", "mix", "lights", "sum"]
 const KIND_TITLES := {
 	"parry": "PARRY ANAHTARI", "stars": "YILDIZ SIRASI", "simon": "YILDIZ YANKISI",
-	"balance": "DENGE", "parkur": "BASINÇ PARKURU", "mix": "ÇİFT KİLİT",
+	"balance": "DENGE", "parkur": "BASINÇ PARKURU", "mix": "ÇİFT KİLİT", "lights": "IŞIK ZİNCİRİ", "sum": "TOPLAM",
 }
 
 var spec: Dictionary = {}
@@ -54,6 +56,10 @@ var _idle_t := 0.0
 var _plate_clock := -1.0
 var _t := 0.0
 var _player: Player
+## "sum": her yıldızın sayısı ve hedef toplam. "lights": başlangıç düzeninin çözümü (hangi yıldızlara vurulmalı).
+var values: Array[int] = []
+var target_sum := 0
+var lights_solution: Array[int] = []
 
 
 ## Bu kat için uygun bulmaca türleri (perdeye göre).
@@ -62,12 +68,12 @@ static func kinds_for(floor_no: int) -> Array:
 		0:
 			return ["parry", "parkur"]
 		1:
-			return ["stars", "simon", "parkur"]
+			return ["stars", "simon", "parkur", "sum"]
 		2:
-			return ["balance", "simon", "parry"]
+			return ["balance", "simon", "parry", "lights"]
 		3:
-			return ["stars", "simon", "parkur", "balance"]
-	return ["mix", "simon", "parkur"]
+			return ["stars", "simon", "parkur", "balance", "lights", "sum"]
+	return ["mix", "simon", "parkur", "lights", "sum"]
 
 
 static func pick_kind(floor_no: int, rng: RandomNumberGenerator) -> String:
@@ -104,6 +110,12 @@ static func spec_for(floor_no: int, kind_name: String) -> Dictionary:
 			s["plates"] = 6 if f < ORDERED_FROM_FLOOR else 7
 			s["ordered"] = f >= ORDERED_FROM_FLOOR
 			s["plate_time"] = clampf(18.0 - 0.3 * float(f), 12.0, 18.0) + (4.0 if f >= ORDERED_FROM_FLOOR else 0.0)
+		"lights":
+			s["stars"] = 5 if f < 12 else 6
+			s["lights"] = true
+		"sum":
+			s["stars"] = 5 if f < 12 else 6
+			s["sum"] = true
 		"mix":
 			s["lanes"] = ["L"]
 			s["hits"] = 2
@@ -160,6 +172,10 @@ func build(spec_dict: Dictionary, rng: RandomNumberGenerator, room_width: float 
 			st.struck.connect(_on_star_struck)
 			stars.append(st)
 		seq = _shuffled(n_star, rng)
+		if bool(spec.get("lights", false)):
+			_lights_setup(rng)
+		elif bool(spec.get("sum", false)):
+			_sum_setup(rng)
 		_round = 1 if bool(spec.get("grow", false)) else n_star
 		_show_n = _round
 		_show_t = -1.0
@@ -173,6 +189,58 @@ func build(spec_dict: Dictionary, rng: RandomNumberGenerator, room_width: float 
 				break
 			plates.append(Vector2(r.position.x + r.size.x * 0.5, r.position.y))
 			plate_lit.append(false)
+
+
+## Işık zinciri: çözülmüş (hepsi yanık) düzenden birkaç rastgele "vuruş" geri alınır; böylece her düzen çözülebilir.
+func _lights_setup(rng: RandomNumberGenerator) -> void:
+	var n := stars.size()
+	for attempt in 20:
+		var state: Array[bool] = []
+		for i in n:
+			state.append(true)
+		var picks := _shuffled(n, rng).slice(0, 3)
+		for i: int in picks:
+			for j in [i - 1, i, i + 1]:
+				if j >= 0 and j < n:
+					state[j] = not state[j]
+		if state.count(true) < n - 1:
+			lights_solution = picks
+			lights_solution.sort()
+			for i in n:
+				stars[i].set_lit(state[i])
+			return
+	for i in n:  # nadir yedek: tek vuruşluk düzen
+		stars[i].set_lit(i >= 2)
+	lights_solution = [0]
+
+
+## Toplam: sayılar 1-9, hedef rastgele 2-3 yıldızın toplamı.
+func _sum_setup(rng: RandomNumberGenerator) -> void:
+	var n := stars.size()
+	values.clear()
+	for i in n:
+		values.append(rng.randi_range(1, 9))
+		stars[i].label_text = str(values[i])
+	var k := 2 if n < 6 else 3
+	var picks := _shuffled(n, rng).slice(0, k)
+	target_sum = 0
+	for i: int in picks:
+		target_sum += values[i]
+
+
+func lit_sum() -> int:
+	var t := 0
+	for i in stars.size():
+		if stars[i].lit:
+			t += values[i]
+	return t
+
+
+func lights_all_lit() -> bool:
+	for st in stars:
+		if not st.lit:
+			return false
+	return true
 
 
 static func _shuffled(n: int, rng: RandomNumberGenerator) -> Array[int]:
@@ -220,6 +288,12 @@ func _on_crystal_struck(target: PuzzleTarget) -> void:
 func _on_star_struck(target: PuzzleTarget) -> void:
 	if is_solved or _stars_done:
 		return
+	if bool(spec.get("lights", false)):
+		_lights_struck(target)
+		return
+	if bool(spec.get("sum", false)):
+		_sum_struck(target)
+		return
 	_show_t = IDLE  # vururken ipucu animasyonu kesilir
 	_idle_t = 0.0
 	if seq[_progress] == target.index:
@@ -248,6 +322,37 @@ func _on_star_struck(target: PuzzleTarget) -> void:
 		Sfx.play("ui_deny", -4.0)
 		_show_n = _round
 		_show_t = -0.9
+
+
+func _lights_struck(target: PuzzleTarget) -> void:
+	for j in [target.index - 1, target.index, target.index + 1]:
+		if j >= 0 and j < stars.size():
+			stars[j].set_lit(not stars[j].lit)
+	if lights_all_lit():
+		_stars_done = true
+		progress.emit("HEPSİ YANIK")
+		_check_solved()
+	else:
+		Sfx.play("tell_gold", -8.0, 0.9 + 0.05 * float(target.index))
+
+
+func _sum_struck(target: PuzzleTarget) -> void:
+	if target.lit:
+		return
+	target.set_lit(true)
+	var total := lit_sum()
+	if total == target_sum:
+		_stars_done = true
+		progress.emit("TOPLAM TAMAM")
+		_check_solved()
+	elif total > target_sum:
+		_unlight_stars()
+		failed.emit()
+		progress.emit("FAZLA KAÇTI: %d" % total)
+		Sfx.play("ui_deny", -4.0)
+	else:
+		progress.emit("TOPLAM  %d/%d" % [total, target_sum])
+		Sfx.play("tell_gold", -8.0, 1.0 + 0.04 * float(total))
 
 
 func _unlight_stars() -> void:
@@ -293,7 +398,7 @@ func _process(delta: float) -> void:
 				if _lit_left[i] <= 0.0:
 					crystals[i].set_lit(false)
 					_hits[i] = 0
-	if not _stars_done and not stars.is_empty():
+	if not _stars_done and not stars.is_empty() and not bool(spec.get("lights", false)) and not bool(spec.get("sum", false)):
 		_tick_stars(delta)
 	if not plates.is_empty() and near:
 		_tick_plates(delta)
@@ -366,5 +471,10 @@ func _draw() -> void:
 		if bool(spec.get("ordered", false)):
 			var next_up := not lit and (i == 0 or plate_lit[i - 1])
 			GameFont.draw_centered(self, str(i + 1), plates[i] + Vector2(0.0, -34.0), 26, Color(1.0, 0.82, 0.3, 1.0 if (lit or next_up) else 0.45))
+	if not is_solved and bool(spec.get("lights", false)):
+		GameFont.draw_centered(self, "Bir yıldıza vur: o ve komşuları döner. Hepsini yak.", Vector2(width * 0.5, 130.0), 22, Color(1, 1, 1, 0.75))
+	elif not is_solved and bool(spec.get("sum", false)):
+		GameFont.draw_centered(self, "HEDEF %d" % target_sum, Vector2(width * 0.5, 120.0), 52, Color(1.0, 0.82, 0.3, 0.95))
+		GameFont.draw_centered(self, "Yakılanların toplamı: %d. Aşarsan hepsi söner." % lit_sum(), Vector2(width * 0.5, 160.0), 22, Color(1, 1, 1, 0.75))
 	if _plate_clock >= 0.0:
 		GameFont.draw_centered(self, "%.1f" % _plate_clock, Vector2(width * 0.5, 150.0), 56, Color(1.0, 0.82, 0.3, 0.9))

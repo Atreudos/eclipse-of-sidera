@@ -16,6 +16,8 @@ var lit := false
 ## Sıra ipucu: 0'dan büyükse parlar (sn); numara gösterilir.
 var hint_t := 0.0
 var show_number := false
+## Doluysa yıldızın üstünde HEP bu yazı görünür (Toplam bulmacasının sayıları).
+var label_text := ""
 var _t := 0.0
 var _deny_t := 0.0
 var _hit_t := 0.0
@@ -85,5 +87,7 @@ func _draw() -> void:
 			draw_polyline(star + PackedVector2Array([star[0]]), base.lightened(0.3), 2.0)
 		if glow > 0.0:
 			draw_circle(Vector2.ZERO, RADIUS * 2.0, Color(base, 0.12 * glow))
-	if show_number and (hint_t > 0.0 or lit):
+	if label_text != "":
+		GameFont.draw_centered(self, label_text, Vector2(0.0, -RADIUS * 1.9), 26, Color(1, 1, 1, 0.95))
+	elif show_number and (hint_t > 0.0 or lit):
 		GameFont.draw_centered(self, str(index + 1), Vector2(0.0, -RADIUS * 1.9), 22, Color(1, 1, 1, 0.9))

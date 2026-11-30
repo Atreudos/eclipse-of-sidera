@@ -14,6 +14,8 @@ extends EnemyBase
 
 signal move_started(move: int)
 signal phase_changed(phase: int)
+## Kaçış ışınlanması yapıldı (testler / ses).
+signal escaped
 
 const PROJECTILE := preload("res://combat/projectile.tscn")
 const MINION_SCENE := preload("res://actors/enemies/umbra_minion.tscn")
@@ -68,6 +70,13 @@ const WIND_TIME := 1.4
 const POISE_LIMIT := 3
 const POISE_MEMORY := 1.6
 const POISE_ARMOR := 1.5
+## KAÇIŞ ("spam'e cevap"): art arda sersemletilirse (ESCAPE_HITS vuruş) ya da parry sersemliği bitince Gölge ışınlanır
+## ve uzaktan bıçak atar. ESCAPE_CD sn'de (bekleme çarpanıyla kısalır) en çok bir kez.
+const ESCAPE_HITS := 2
+const ESCAPE_CD := 3.4
+const ESCAPE_DISTS := [400.0, 340.0, 280.0, 220.0]
+## Oyuncu bundan uzaktaysa ve seçilecek hamle yoksa Gölge yürümek yerine (1. katta bile) bıçak fırlatır.
+const FAR_THROW_DIST := 360.0
 const KNIFE_SPEED := 540.0
 ## "Süperteknolojik Nişangâh" Gölge'deyse elle fırlattığı bıçakların saniyede dönebileceği en çok açı (rad; ~46 derece).
 const KNIFE_HOMING_TURN := 0.8
@@ -174,6 +183,7 @@ var _untouchable := false
 var _counter_on := false
 var _poise_hits := 0
 var _poise_t := 0.0
+var _escape_cd := 0.0
 var _wind_used := false
 var _pending_phase := false
 
@@ -437,6 +447,7 @@ func _tick_timers(delta: float) -> void:
 	for m in _lock.keys():
 		_lock[m] = maxf(float(_lock[m]) - delta, 0.0)
 	_armor_t = maxf(_armor_t - delta, 0.0)
+	_escape_cd = maxf(_escape_cd - delta, 0.0)
 	if _poise_t > 0.0:
 		_poise_t -= delta
 		if _poise_t <= 0.0:
@@ -469,6 +480,12 @@ func _neutral(delta: float) -> void:
 		if m != UmbraKit.Move.NONE:
 			_force_melee = false
 			_start_move(m)
+			return
+		# Uzakta duran oyuncuya yürümek yerine bıçak at (hamle listesinde Fırlatma olmasa da).
+		if absf(target.global_position.x - global_position.x) >= FAR_THROW_DIST and float(_lock.get(UmbraKit.Move.THROW, 0.0)) <= 0.0 \
+				and _own_projectiles() <= 1 and is_on_floor():
+			_force_melee = false
+			_start_move(UmbraKit.Move.THROW)
 			return
 		_pick_cd = 0.12
 	if nav.update(delta, _spd() * 1.25):
@@ -1317,6 +1334,8 @@ func _after_hit(was_armored: bool) -> void:
 	if not was_armored and knock_t > 0.0:
 		_poise_hits += 1
 		_poise_t = POISE_MEMORY
+		if _poise_hits >= ESCAPE_HITS and _escape_cd <= 0.0 and escape():
+			return
 		if _poise_hits >= POISE_LIMIT:
 			_poise_hits = 0
 			_armor_t = POISE_ARMOR
@@ -1352,6 +1371,52 @@ func _on_stunned() -> void:
 
 func _on_stun_end() -> void:
 	_cooldown = minf(_cooldown, tuning.wait(0.5))
+	# Parry sersemliği bitti: oyuncu cezalandırma fırsatını kullandı; Gölge ışınlanıp uzaktan karşılık verir.
+	if _escape_cd <= 0.0 and not dead and target != null and not target.dead \
+			and absf(target.global_position.x - global_position.x) < ESCAPE_DISTS[1]:
+		escape()
+
+
+# ---------------------------------------------------------------- KAÇIŞ (ışınlan + uzaktan atış)
+
+## Oyuncunun yanından, ESCAPE_DISTS'ten uygun biri kadar uzağa boş bir nokta (Gölge'nin bulunduğu taraf tercih edilir). Yoksa (NAN, NAN).
+func _escape_spot() -> Vector2:
+	var away := 1 if global_position.x >= target.global_position.x else -1
+	for d: float in ESCAPE_DISTS:
+		for s: int in [away, -away]:
+			var pos := Vector2(target.global_position.x + float(s) * d, target.feet_y() - _body_bottom())
+			if _spot_free(pos):
+				return pos
+	return Vector2(NAN, NAN)
+
+
+## Anında ışınlanır (sersemlik ve darbe iptal), ardından uzaktan atış hamlesine (üçlü fırlatma açıksa o) geçer.
+## Yer bulunamazsa ya da Gölge uygun durumda değilse false.
+func escape() -> bool:
+	if dead or target == null or target.dead or current_move == UmbraKit.Move.WIND or _pending_phase or _untouchable:
+		return false
+	var dest := _escape_spot()
+	if is_nan(dest.x):
+		return false
+	if current_move != UmbraKit.Move.NONE:
+		_end_move(0.0)
+	RingFx.spawn(get_parent(), global_position, Color(PURPLE, 0.9), 6.0, 56.0, 0.3)
+	BurstFx.spawn(get_parent(), global_position, PURPLE, 10, 260.0)
+	global_position = dest
+	velocity = Vector2.ZERO
+	knock_t = 0.0
+	stun_t = 0.0
+	_armor_t = 0.0
+	_poise_hits = 0
+	_escape_cd = ESCAPE_CD * _wait_mult
+	flash(Color(0.8, 0.6, 1.0), 0.25)
+	RingFx.spawn(get_parent(), global_position, Color(PURPLE, 0.9), 6.0, 60.0, 0.3)
+	Sfx.play("vanish", -2.0, 1.2)
+	facing = _face_target()
+	_cooldown = 0.0
+	_start_move(UmbraKit.Move.FAN if UmbraKit.Move.FAN in abilities else UmbraKit.Move.THROW)
+	escaped.emit()
+	return true
 
 
 ## Altın darbe parry'lendi: Gölge sersemler, cezalandırma fırsatı.

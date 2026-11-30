@@ -184,6 +184,7 @@ func _run_all() -> void:
 		"burc_kadro": _test_zodiac_roster,
 		"burc_dusmanlar": _test_zodiac_enemies,
 		"burc_farkli": _test_distinct_enemies,
+		"umbra_kacis": _test_umbra_escape,
 		"silah_nisangah": _test_auto_aim,
 		"silah_kayit": _test_weapon_save,
 		"silah_envanter": _test_inventory_weapons,
@@ -7272,6 +7273,7 @@ func _spawn_umbra(x: float, floor_no: int = 1, t: EnemyTuning = null, auto: bool
 	if not auto:
 		u.abilities = []
 		u._cooldown = 999.0
+		u._escape_cd = 999.0  # eski hamle testleri ışınlanmadan çalışsın (kaçış kendi testinde açılır)
 	return u
 
 
@@ -8030,6 +8032,76 @@ func _test_umbra_armor() -> void:
 	u.knock_t = 0.0
 	await _frames(120)
 	check(u._poise_hits == 0, "1.6 sn geçince sayaç sıfırlandı")
+
+
+## Gölge spam'e cevap verir: art arda sersemletilince ışınlanıp uzaktan atar; parry sersemliği bitince de; uzakta duranı bıçakla yoklar.
+func _test_umbra_escape() -> void:
+	await _new_world("Gölge: sersemletme spam'ine karşı ışınlanma + uzaktan atış")
+	var p := _spawn_player(700.0)
+	await _frames(3)
+	var u := _spawn_umbra(780.0, 1)
+	u._escape_cd = 0.0
+	await _frames(5)
+	var x0 := u.global_position.x
+	var evs := [0]
+	u.escaped.connect(func() -> void: evs[0] += 1)
+	u.on_hit_by(_player_hitbox(p, u.global_position + Vector2(-30.0, 0.0)))
+	check(evs[0] == 0 and u.knock_t > 0.0, "ilk vuruş: ışınlanma yok, sersemler")
+	u.knock_t = 0.0
+	u.on_hit_by(_player_hitbox(p, u.global_position + Vector2(-30.0, 0.0)))
+	check(evs[0] == 1, "ikinci hızlı vuruş: Gölge ışınlandı")
+	var dist := absf(u.global_position.x - p.global_position.x)
+	check(dist >= 220.0 and absf(u.global_position.x - x0) > 100.0, "ışınlanma oyuncudan uzağa (%d px)" % int(dist))
+	check(u.knock_t <= 0.0 and u.stun_t <= 0.0 and u.current_move == UmbraKit.Move.THROW, "sersemlik silindi, hemen uzaktan atış hazırlığı")
+	check(u._escape_cd > 2.0, "kaçışın beklemesi var (spam'de sürekli ışınlanmaz)")
+	u.knock_t = 0.0
+	u.on_hit_by(_player_hitbox(p, u.global_position + Vector2(-30.0, 0.0)))
+	u.knock_t = 0.0
+	u.on_hit_by(_player_hitbox(p, u.global_position + Vector2(-30.0, 0.0)))
+	check(evs[0] == 1, "bekleme sürerken tekrar ışınlanmaz")
+	# Atış gerçekten çıkar
+	u.knock_t = 0.0
+	u.stun_t = 0.0
+	u._cancel_move()
+	u._cooldown = 0.0
+	u._poise_hits = 0
+	var seen := false
+	u.force_move(UmbraKit.Move.THROW)
+	for i in 120:
+		await get_tree().physics_frame
+		if u._own_projectiles() > 0:
+			seen = true
+			break
+	check(seen, "Gölge uzaktan bıçak atar")
+	# Parry sersemliği bitince ışınlanır
+	for pr in get_tree().get_nodes_in_group("projectiles"):
+		pr.queue_free()
+	u.escaped.disconnect(u.escaped.get_connections()[0]["callable"])
+	var n2 := [0]
+	u.escaped.connect(func() -> void: n2[0] += 1)
+	u._cancel_move()
+	p.global_position = Vector2(700.0, 612.0)
+	u.global_position = Vector2(780.0, 612.0)
+	u._escape_cd = 0.0
+	u.stun(0.3)
+	await _frames(40)
+	check(n2[0] == 1 and absf(u.global_position.x - p.global_position.x) >= 220.0, "parry sersemliği bitince ışınlanır")
+	u.queue_free()
+	await _frames(3)
+	# Uzakta duran oyuncuya (1. katta bile) bıçak atar
+	for pr in get_tree().get_nodes_in_group("projectiles"):
+		pr.queue_free()
+	p.global_position = Vector2(200.0, 612.0)
+	var f := _spawn_umbra(900.0, 1, null, true)
+	f._cooldown = 0.0
+	var thrown := false
+	for i in 60:
+		await get_tree().physics_frame
+		if f.current_move == UmbraKit.Move.THROW or f._own_projectiles() > 0:
+			thrown = true
+			break
+	check(thrown, "uzaktaki oyuncuya yürümek yerine bıçak atar (1. kat, hamle listesi boş olsa da)")
+	f.queue_free()
 
 
 func _test_umbra_second_wind() -> void:
@@ -9053,6 +9125,8 @@ func _test_puzzles() -> void:
 				"balance": ok = (sp["lanes"] as Array).size() == 2 and bool(sp["balance"]) and float(sp["window"]) > 3.0
 				"parkur": ok = int(sp["plates"]) == (6 if f < PuzzleLogic.ORDERED_FROM_FLOOR else 7) and float(sp["plate_time"]) >= 11.0 and bool(sp["ordered"]) == (f >= PuzzleLogic.ORDERED_FROM_FLOOR)
 				"mix": ok = (sp["lanes"] as Array).size() == 1 and int(sp["stars"]) >= 4
+				"lights": ok = bool(sp["lights"]) and int(sp["stars"]) >= 5
+				"sum": ok = bool(sp["sum"]) and int(sp["stars"]) >= 5
 			check(ok, "kat %d %s: tarif geçerli" % [f, k])
 			check(k in PuzzleLogic.KINDS and PuzzleLogic.KIND_TITLES.has(k), "%s: tür ve başlık tanımlı" % k)
 	check(RoomLayouts.platform_rects("bulmaca_parkur").size() >= 6, "parkur yerleşiminde 6 platform var (plaka sayısı)")
@@ -9190,6 +9264,58 @@ func _test_puzzles() -> void:
 	lg4.crystals[1].on_hit_by(shot_b)
 	check(lg4.is_solved, "ikisi birden yanınca çözülür")
 	room4.queue_free()
+	await _frames(2)
+	# --- Işık zinciri: komşuları da çevirir; başlangıç düzeni hep çözülebilir
+	for sdl in 12:
+		var roomL := _puzzle_room("lights", 11, 100 + sdl)
+		var lgl: PuzzleLogic = roomL.puzzle
+		var n_l := lgl.stars.size()
+		var start_ok := not lgl.lights_all_lit() and not lgl.lights_solution.is_empty()
+		for i: int in lgl.lights_solution:
+			lgl.stars[i].on_hit_by(sword)
+		check(start_ok and lgl.is_solved and lgl.lights_all_lit(), "ışık zinciri (tohum %d): çözüm vuruşlarıyla hepsi yanar" % sdl)
+		roomL.queue_free()
+		await _frames(1)
+	var roomL2 := _puzzle_room("lights", 11, 7)
+	var lgl2: PuzzleLogic = roomL2.puzzle
+	lgl2.stars[0].set_lit(false)
+	lgl2.stars[1].set_lit(true)
+	lgl2.stars[2].set_lit(true)
+	lgl2.stars[3].set_lit(false)
+	lgl2.stars[1].on_hit_by(sword)
+	check(lgl2.stars[0].lit and not lgl2.stars[1].lit and not lgl2.stars[2].lit and not lgl2.stars[3].lit, "ışık zinciri: vurulan yıldız ve iki komşusu çevrilir")
+	roomL2.queue_free()
+	await _frames(2)
+	# --- Toplam: hedefe tam ulaş; aşarsan hepsi söner
+	var roomS := _puzzle_room("sum", 6, 5)
+	var lgs: PuzzleLogic = roomS.puzzle
+	check(lgs.target_sum >= 2 and lgs.values.size() == lgs.stars.size(), "toplam: hedef ve sayılar var")
+	lgs.values = [4, 4, 5, 9, 2]
+	lgs.target_sum = 9
+	for i in lgs.stars.size():
+		lgs.stars[i].label_text = str(lgs.values[i])
+	lgs.stars[3].on_hit_by(sword)
+	check(lgs.is_solved, "toplam: 9'u tek yıldızla tutturunca çözülür")
+	roomS.queue_free()
+	await _frames(2)
+	var roomS2 := _puzzle_room("sum", 6, 6)
+	var lgs2: PuzzleLogic = roomS2.puzzle
+	lgs2.values = [4, 4, 5, 9, 2]
+	lgs2.target_sum = 9
+	lgs2.stars[0].on_hit_by(sword)
+	lgs2.stars[2].on_hit_by(sword)
+	check(lgs2.is_solved, "toplam: 4+5 = 9 çözer")
+	roomS2.queue_free()
+	await _frames(2)
+	var roomS3 := _puzzle_room("sum", 6, 8)
+	var lgs3: PuzzleLogic = roomS3.puzzle
+	lgs3.values = [4, 4, 5, 9, 2]
+	lgs3.target_sum = 9
+	lgs3.stars[0].on_hit_by(sword)
+	lgs3.stars[1].on_hit_by(sword)
+	lgs3.stars[2].on_hit_by(sword)
+	check(not lgs3.is_solved and lgs3.lit_sum() == 0, "toplam: 13'e çıkınca (aşınca) hepsi söner")
+	roomS3.queue_free()
 	await _frames(2)
 	# --- Parkur: plakalar platformlarda, süre dolunca söner
 	var room5 := _puzzle_room("parkur", 3, 4)
