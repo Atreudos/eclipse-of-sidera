@@ -206,8 +206,10 @@ func set_card(title: String, sub_text: String, k: float) -> void:
 
 
 ## Zafer ekranı (son katın Gölge'si yenildi).
-func set_victory(data: Dictionary) -> void:
+func set_victory(data: Dictionary, ending: String = "", shards: int = -1) -> void:
 	overlay.summary = data
+	overlay.ending = ending
+	overlay.shards = shards
 	overlay.victory = true
 
 

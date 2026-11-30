@@ -185,6 +185,7 @@ func _run_all() -> void:
 		"burc_dusmanlar": _test_zodiac_enemies,
 		"burc_farkli": _test_distinct_enemies,
 		"umbra_kacis": _test_umbra_escape,
+		"son_kapanis": _test_epilogue,
 		"silah_nisangah": _test_auto_aim,
 		"silah_kayit": _test_weapon_save,
 		"silah_envanter": _test_inventory_weapons,
@@ -8102,6 +8103,34 @@ func _test_umbra_escape() -> void:
 			break
 	check(thrown, "uzaktaki oyuncuya yürümek yerine bıçak atar (1. kat, hamle listesi boş olsa da)")
 	f.queue_free()
+
+
+## Oyun sonu: sona göre kapanış kartları (E ile geçilir), sonra "SON: ..." başlıklı özet; hikâyesiz koşuda kart yok.
+func _test_epilogue() -> void:
+	await _new_world("Oyun sonu: kapanış kartları, geçme, son başlığı, kırıntı satırı")
+	for e in ["birlikte", "yen", "tutulma"]:
+		var ov := RunOverlay.new()
+		ov.victory = true
+		ov.ending = e
+		ov.shards = 12
+		_world.add_child(ov)
+		var cards := ov.epilogue_cards()
+		check(cards.size() == 4 and ov.epilogue_time() > 4.0 * RunOverlay.CARD_T, "%s: 4 kapanış kartı" % e)
+		check(str((RunOverlay.EPILOGUES[e] as Dictionary)["title"]).begins_with("SON: "), "%s: son başlığı var" % e)
+		check(ov.epilogue_active(), "%s: kartlar oynuyor" % e)
+		ov._victory_t = 1.0
+		ov.skip_epilogue()
+		check(is_equal_approx(ov._victory_t, RunOverlay.CARD_T), "%s: geçince sonraki karta atlar" % e)
+		ov._victory_t = 3.5 * RunOverlay.CARD_T + 0.2
+		ov.skip_epilogue()
+		check(not ov.epilogue_active(), "%s: son karttan geçince özete düşer" % e)
+		ov.queue_free()
+	var plain := RunOverlay.new()
+	plain.victory = true
+	_world.add_child(plain)
+	check(plain.epilogue_time() == 0.0 and not plain.epilogue_active(), "hikâyesiz koşu: kart yok, özet hemen")
+	plain.queue_free()
+	await _frames(2)
 
 
 func _test_umbra_second_wind() -> void:

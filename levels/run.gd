@@ -1169,7 +1169,7 @@ func show_victory() -> void:
 
 func _show_victory_screen() -> void:
 	hud.set_summary(stats)
-	hud.set_victory(stats)
+	hud.set_victory(stats, str(Story.get_flag("ending", "")) if story_enabled else "", int(Story.get_flag("shards", 0)) if story_enabled else -1)
 	if player != null and is_instance_valid(player):
 		player.input_locked = true
 
@@ -1285,6 +1285,8 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		skip_room()
 	elif key.physical_keycode == KEY_F7:
 		dev_next_floor()
+	elif key.physical_keycode == KEY_E and victory_shown and hud != null and hud.overlay.epilogue_active():
+		hud.overlay.skip_epilogue()
 	elif key.physical_keycode == KEY_M and player != null and is_instance_valid(player) and (player.dead or victory_shown):
 		return_to_menu()
 

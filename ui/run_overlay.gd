@@ -34,6 +34,10 @@ var equipped: Array = []
 var summary := {}
 ## Koşu başarıyla bitti (son katın Gölge'si yenildi): ölüm ekranı yerine zafer ekranı.
 var victory := false
+## Zafer sonu: "" (hikâyesiz koşu), "yen", "tutulma" ya da "birlikte". Doluysa zaferden önce o sonun KAPANIŞ kartları oynar.
+var ending := ""
+## Bu koşuda toplanan yıldız kırıntısı (zafer özeti satırı için; -1 = gösterme).
+var shards := -1
 ## Ekran kararması (0 = açık, 1 = simsiyah). Kat geçişinde koşu denetleyicisi sürer.
 var fade := 0.0
 ## Kararmanın üstünde görünen kat kartı: başlık (örn. "KAT 2"), alt yazı ve görünürlük (0..1).
@@ -197,18 +201,114 @@ func _draw_card(w: float, h: float) -> void:
 		GameFont.draw_centered(self, card_sub, Vector2(w * 0.5, h * 0.44 + 96.0), 26, Color(GameFont.WHITE, a * 0.9))
 
 
+## Sonlara göre kapanış kartları (her biri CARD_T sn); son kartın ardından "SON: ..." başlığı gelir.
+const EPILOGUES := {
+	"birlikte": {"title": "SON: BİRLİKTE", "cards": [
+		"Fenerlerin hepsi yandı. Kule ilk kez ışıkla doldu.",
+		"Umbra'nın elini tuttun. Yıldız kırıntıları kuleyi serbest bıraktı.",
+		"Sidera ve gölgesi, kapıdan yan yana çıktı.",
+		"Arkalarında kule boş kaldı. Ve yine de yanıyordu.",
+	]},
+	"yen": {"title": "SON: YALNIZ IŞIK", "cards": [
+		"Son fener yandı. Gölge, ışığın içinde eridi.",
+		"Sidera yalnız yürüdü. Yol hiç bu kadar aydınlık olmamıştı.",
+		"Kendi ayak seslerinden başka bir şey duymuyordu.",
+		"Fenerler hep yandı. Ama yanında kimse yoktu.",
+	]},
+	"tutulma": {"title": "SON: TUTULMA", "cards": [
+		"Işık ve gölge birbirine karıştı.",
+		"Sidera'nın gölgesi artık ona karşı değil, ona aitti.",
+		"Kule ikisini de taşıdı; kimseyi geride bırakmadı.",
+		"Tutulma bitmedi. Sadece artık korkutmuyordu.",
+	]},
+}
+const CARD_T := 4.4
+const LANTERNS := 18
+
+
+func epilogue_cards() -> Array:
+	return (EPILOGUES.get(ending, {}) as Dictionary).get("cards", [])
+
+
+## Kapanış kartlarının toplam süresi (kart yoksa 0).
+func epilogue_time() -> float:
+	return float(epilogue_cards().size()) * CARD_T + (2.2 if not epilogue_cards().is_empty() else 0.0)
+
+
+func epilogue_active() -> bool:
+	return victory and not dead and _victory_t < epilogue_time()
+
+
+## Kapanış kartını geçer: şimdiki karttan sonrakine atlar; sonuncuysa doğrudan özet ekranına.
+func skip_epilogue() -> void:
+	if not epilogue_active():
+		return
+	var idx := int(_victory_t / CARD_T)
+	if idx + 1 >= epilogue_cards().size():
+		_victory_t = epilogue_time()
+	else:
+		_victory_t = float(idx + 1) * CARD_T
+
+
+func _draw_epilogue(w: float, h: float) -> void:
+	var cards := epilogue_cards()
+	var total := float(cards.size()) * CARD_T
+	var fade_in := clampf(_victory_t / 1.2, 0.0, 1.0)
+	var fade_out := clampf((epilogue_time() - _victory_t) / 0.8, 0.0, 1.0)
+	var bg := fade_in * fade_out
+	draw_rect(Rect2(0.0, 0.0, w, h), Color(0.02, 0.015, 0.05, 0.96 * bg))
+	# Yıldızlar: sabit tohumlu, yavaş süzülür.
+	for i in 70:
+		var sx := fposmod(float((i * 7919) % 1280) + _t * (2.0 + float(i % 5)), w)
+		var sy := float((i * 104729) % int(h * 0.7))
+		var tw := 0.35 + 0.65 * absf(sin(_t * (0.6 + float(i % 7) * 0.15) + float(i)))
+		draw_circle(Vector2(sx, sy), 1.0 + float(i % 3) * 0.6, Color(1.0, 0.95, 0.8, 0.5 * tw * bg))
+	# Fenerler: 18 kat = 18 fener; kartlar ilerledikçe sırayla yanar.
+	var lit := int(clampf((_victory_t / maxf(total, 0.1)) * float(LANTERNS) * 1.4, 0.0, float(LANTERNS)))
+	for i in LANTERNS:
+		var lx := w * 0.5 + (float(i) - float(LANTERNS - 1) * 0.5) * 56.0
+		var ly := h * 0.88
+		var on := i < lit
+		var flick := 0.85 + 0.15 * sin(_t * 5.0 + float(i) * 1.7)
+		if on:
+			draw_circle(Vector2(lx, ly), 22.0 * flick, Color(1.0, 0.75, 0.3, 0.16 * bg))
+		draw_rect(Rect2(lx - 5.0, ly - 9.0, 10.0, 18.0), Color(1.0, 0.82, 0.35, bg) if on else Color(0.25, 0.22, 0.3, bg))
+		draw_line(Vector2(lx, ly - 9.0), Vector2(lx, ly - 18.0), Color(0.5, 0.45, 0.55, bg), 2.0)
+	# Kart yazısı
+	if _victory_t < total:
+		var idx := int(_victory_t / CARD_T)
+		var local := _victory_t - float(idx) * CARD_T
+		var a := clampf(local / 0.9, 0.0, 1.0) * clampf((CARD_T - local) / 0.8, 0.0, 1.0)
+		var lines := GameFont.wrap(str(cards[idx]), 34, w - 280.0)
+		var y0 := h * 0.42 - float(lines.size() - 1) * 26.0
+		for j in lines.size():
+			GameFont.draw_centered(self, lines[j], Vector2(w * 0.5, y0 + 52.0 * float(j)), 34, Color(GameFont.WHITE, a))
+		GameFont.draw_centered(self, "%d / %d" % [idx + 1, cards.size()], Vector2(w * 0.5, h * 0.62), 18, Color(GameFont.WHITE, 0.4 * a))
+	else:
+		var tk := clampf((_victory_t - total) / 1.0, 0.0, 1.0)
+		GameFont.draw_centered(self, str((EPILOGUES[ending] as Dictionary)["title"]), Vector2(w * 0.5, h * 0.42), 64, Color(GameFont.YELLOW, tk))
+	GameFont.draw_centered(self, "E  GEÇ", Vector2(w - 90.0, h - 28.0), 18, Color(GameFont.WHITE, 0.45 * bg))
+
+
 func _draw_victory(w: float, h: float) -> void:
-	var k := clampf(_victory_t / 1.2, 0.0, 1.0)
+	if epilogue_active():
+		_draw_epilogue(w, h)
+		return
+	var vt := _victory_t - epilogue_time()
+	var k := clampf(vt / 1.2, 0.0, 1.0)
 	draw_rect(Rect2(0.0, 0.0, w, h), Color(0.03, 0.02, 0.0, 0.8 * k))
-	var pop := clampf(_victory_t / 0.4, 0.0, 1.0)
+	var pop := clampf(vt / 0.4, 0.0, 1.0)
 	var s := lerpf(1.5, 1.0, 1.0 - pow(1.0 - pop, 3.0))
 	draw_set_transform(Vector2(w * 0.5, h * 0.26), 0.0, Vector2(s, s))
 	GameFont.draw_centered(self, "ZAFER", Vector2.ZERO, 120, Color(GameFont.YELLOW, k))
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-	GameFont.draw_centered(self, "GÖLGE YENİLDİ. TUTULMA SONA ERDİ.", Vector2(w * 0.5, h * 0.26 + 104.0), 26, Color(GameFont.WHITE, k * 0.9))
-	_draw_summary_rows(w, h * 0.5, _victory_t - 0.5, false)
+	var sub := "GÖLGE YENİLDİ. TUTULMA SONA ERDİ."
+	if ending != "" and EPILOGUES.has(ending):
+		sub = str((EPILOGUES[ending] as Dictionary)["title"])
+	GameFont.draw_centered(self, sub, Vector2(w * 0.5, h * 0.26 + 104.0), 26, Color(GameFont.WHITE, k * 0.9))
+	_draw_summary_rows(w, h * 0.5, vt - 0.5, false)
 	var blink := 0.65 + 0.35 * sin(_t * 4.0)
-	var k_hint := clampf((_victory_t - 1.4) / 0.3, 0.0, 1.0)
+	var k_hint := clampf((vt - 1.4) / 0.3, 0.0, 1.0)
 	GameFont.draw_runs_centered(self, [["R", GameFont.YELLOW], ["  YENİ KOŞU", GameFont.WHITE]], Vector2(w * 0.5, h * 0.82), 28, k_hint * blink)
 	GameFont.draw_runs_centered(self, [["M", GameFont.YELLOW], ["  ANA MENÜ", GameFont.WHITE]], Vector2(w * 0.5, h * 0.82 + 42.0), 28, k_hint * 0.85)
 
@@ -230,6 +330,8 @@ func _draw_summary_rows(w: float, y0: float, t: float, show_reached: bool) -> vo
 		rows.append([["TEMİZLENEN ODA ", GameFont.WHITE], [str(int(summary.get("rooms_cleared", 0))), GameFont.YELLOW]])
 	rows.append([["ÖLDÜRÜLEN ", GameFont.WHITE], [str(int(summary.get("kills", 0))), GameFont.YELLOW]])
 	rows.append([["EN İYİ KOMBO ", GameFont.WHITE], [str(int(summary.get("best_combo", 0))), GameFont.YELLOW]])
+	if victory and shards >= 0:
+		rows.append([["YILDIZ KIRINTISI ", GameFont.WHITE], ["%d/17" % shards, GameFont.YELLOW]])
 	rows.append([["SÜRE ", GameFont.WHITE], [format_time(float(summary.get("time", 0.0))), GameFont.YELLOW]])
 	var panel_k := clampf((t + 0.2) / 0.3, 0.0, 1.0)
 	Art.draw_nine(self, "ui_summary_panel", Rect2(w * 0.5 - 270.0, y0 - 38.0, 540.0, 46.0 * float(rows.size()) + 30.0), 0.0, Color(1.0, 1.0, 1.0, panel_k))
