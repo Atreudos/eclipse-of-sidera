@@ -1453,6 +1453,8 @@ func _on_death() -> void:
 	EventBus.screen_flash.emit(Color(0.8, 0.65, 1.0), 0.55, 0.7)
 	EventBus.screen_shake.emit(14.0, 0.6)
 	Hitstop.freeze(0.2)
+	if FloorPlan.is_final_floor(floor_no):
+		Hitstop.slowmo(0.28, 1.6)  # son Gölge: ölüm yavaş çekimde
 	Sfx.play("kill", 0.0, 0.7)
 	for i in 3:
 		RingFx.spawn(get_parent(), global_position, Color(PURPLE, 0.9), 12.0, 120.0 + 60.0 * float(i), 0.5 + 0.12 * float(i))

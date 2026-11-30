@@ -8129,6 +8129,8 @@ func _test_epilogue() -> void:
 	plain.victory = true
 	_world.add_child(plain)
 	check(plain.epilogue_time() == 0.0 and not plain.epilogue_active(), "hikâyesiz koşu: kart yok, özet hemen")
+	Hitstop.slowmo(0.3, 1.0)
+	check(not Hitstop.is_slowmo() and is_equal_approx(Engine.time_scale, 1.0), "yavaş çekim başsız çalışmada (testler) devreye girmez, zaman ölçeği 1")
 	plain.queue_free()
 	await _frames(2)
 
