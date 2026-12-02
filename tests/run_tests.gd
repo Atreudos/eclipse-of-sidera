@@ -9158,6 +9158,7 @@ func _test_puzzles() -> void:
 				"mix": ok = (sp["lanes"] as Array).size() == 1 and int(sp["stars"]) >= 4
 				"lights": ok = bool(sp["lights"]) and int(sp["stars"]) >= 5
 				"sum": ok = bool(sp["sum"]) and int(sp["stars"]) >= 5
+				"rhythm": ok = bool(sp["rhythm"]) and float(sp["rhythm_step"]) > 0.5
 			check(ok, "kat %d %s: tarif geçerli" % [f, k])
 			check(k in PuzzleLogic.KINDS and PuzzleLogic.KIND_TITLES.has(k), "%s: tür ve başlık tanımlı" % k)
 	check(RoomLayouts.platform_rects("bulmaca_parkur").size() >= 6, "parkur yerleşiminde 6 platform var (plaka sayısı)")
@@ -9347,6 +9348,26 @@ func _test_puzzles() -> void:
 	lgs3.stars[2].on_hit_by(sword)
 	check(not lgs3.is_solved and lgs3.lit_sum() == 0, "toplam: 13'e çıkınca (aşınca) hepsi söner")
 	roomS3.queue_free()
+	await _frames(2)
+	# --- Ritim: yalnız parlayan yıldıza vurulur; yanmayana vurmak baştan
+	var roomR := _puzzle_room("rhythm", 10, 3)
+	var lgr: PuzzleLogic = roomR.puzzle
+	await _frames(3)
+	check(lgr.rhythm_active >= 0, "ritim: bir yıldız parlıyor")
+	var rh_first := lgr.rhythm_active
+	lgr.stars[rh_first].on_hit_by(sword)
+	check(lgr.stars[rh_first].lit and lgr.lit_count() == 1 and lgr.rhythm_active != rh_first, "ritim: parlayana vurunca yanar, parlama başka yıldıza geçer")
+	var bad := (lgr.rhythm_active + 1) % lgr.stars.size()
+	while lgr.stars[bad].lit or bad == lgr.rhythm_active:
+		bad = (bad + 1) % lgr.stars.size()
+	lgr.stars[bad].on_hit_by(sword)
+	check(lgr.lit_count() == 0, "ritim: yanmayan yıldıza vurunca hepsi söner")
+	var guard_r := 0
+	while not lgr.is_solved and guard_r < 12:
+		lgr.stars[lgr.rhythm_active].on_hit_by(sword)
+		guard_r += 1
+	check(lgr.is_solved and lgr.lit_count() == lgr.stars.size(), "ritim: hepsi sırayla yakılınca çözülür")
+	roomR.queue_free()
 	await _frames(2)
 	# --- Parkur: plakalar platformlarda, süre dolunca söner
 	var room5 := _puzzle_room("parkur", 3, 4)

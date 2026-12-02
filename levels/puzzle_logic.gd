@@ -9,6 +9,7 @@ extends Node2D
 ##   parkur   Platformlardaki basınç plakalarının hepsine `plate_time` sn içinde bas (ilk plakadan itibaren sayar). Süre dolarsa plakalar söner.
 ##   mix      Sol şerit (parry) + yıldız sırası birlikte.
 ##   lights   IŞIK ZİNCİRİ: bir yıldıza vurmak onu ve iki KOMŞUSUNU çevirir (yanıksa söner, sönükse yanar). Hepsini yak.
+##   rhythm   RİTİM: yıldızlardan biri sırayla parlar (hızla yer değiştirir); yalnız PARLAYAN yıldıza vurunca yanar. Yanmayana vurursan hepsi söner.
 ##   sum      TOPLAM: yıldızlarda sayılar var; yakılanların toplamı HEDEF sayıya eşit olmalı. Aşarsan hepsi söner.
 
 signal solved
@@ -27,10 +28,10 @@ const IDLE := -10.0
 ## Bu kattan sonra parkur plakaları sırayla basılır (1, 2, 3...) ve zincir yedi platformdur.
 const ORDERED_FROM_FLOOR := 9
 
-const KINDS := ["parry", "stars", "simon", "balance", "parkur", "mix", "lights", "sum"]
+const KINDS := ["parry", "stars", "simon", "balance", "parkur", "mix", "lights", "sum", "rhythm"]
 const KIND_TITLES := {
 	"parry": "PARRY ANAHTARI", "stars": "YILDIZ SIRASI", "simon": "YILDIZ YANKISI",
-	"balance": "DENGE", "parkur": "BASINÇ PARKURU", "mix": "ÇİFT KİLİT", "lights": "IŞIK ZİNCİRİ", "sum": "TOPLAM",
+	"balance": "DENGE", "parkur": "BASINÇ PARKURU", "mix": "ÇİFT KİLİT", "lights": "IŞIK ZİNCİRİ", "sum": "TOPLAM", "rhythm": "RİTİM",
 }
 
 var spec: Dictionary = {}
@@ -60,6 +61,12 @@ var _player: Player
 var values: Array[int] = []
 var target_sum := 0
 var lights_solution: Array[int] = []
+## "rhythm": şu an parlayan yıldız, son parlayan (kısa tolerans), adım sayacı.
+var rhythm_active := -1
+var _rh_prev := -1
+var _rh_prev_t := 0.0
+var _rh_t := 0.0
+var _rh_rng := RandomNumberGenerator.new()
 
 
 ## Bu kat için uygun bulmaca türleri (perdeye göre).
@@ -72,8 +79,8 @@ static func kinds_for(floor_no: int) -> Array:
 		2:
 			return ["balance", "simon", "parry", "lights"]
 		3:
-			return ["stars", "simon", "parkur", "balance", "lights", "sum"]
-	return ["mix", "simon", "parkur", "lights", "sum"]
+			return ["stars", "simon", "parkur", "balance", "lights", "sum", "rhythm"]
+	return ["mix", "simon", "parkur", "lights", "sum", "rhythm"]
 
 
 static func pick_kind(floor_no: int, rng: RandomNumberGenerator) -> String:
@@ -116,6 +123,10 @@ static func spec_for(floor_no: int, kind_name: String) -> Dictionary:
 		"sum":
 			s["stars"] = 5 if f < 12 else 6
 			s["sum"] = true
+		"rhythm":
+			s["stars"] = 5
+			s["rhythm"] = true
+			s["rhythm_step"] = 1.5 if f < 12 else 1.2
 		"mix":
 			s["lanes"] = ["L"]
 			s["hits"] = 2
@@ -176,6 +187,9 @@ func build(spec_dict: Dictionary, rng: RandomNumberGenerator, room_width: float 
 			_lights_setup(rng)
 		elif bool(spec.get("sum", false)):
 			_sum_setup(rng)
+		elif bool(spec.get("rhythm", false)):
+			_rh_rng.seed = rng.randi()
+			_rh_next()
 		_round = 1 if bool(spec.get("grow", false)) else n_star
 		_show_n = _round
 		_show_t = -1.0
@@ -226,6 +240,59 @@ func _sum_setup(rng: RandomNumberGenerator) -> void:
 	target_sum = 0
 	for i: int in picks:
 		target_sum += values[i]
+
+
+## Ritim: yanmamış yıldızlardan (öncekinden farklı) rastgele birini parlat.
+func _rh_next() -> void:
+	var cands: Array[int] = []
+	for i in stars.size():
+		if not stars[i].lit and i != rhythm_active:
+			cands.append(i)
+	if cands.is_empty():
+		for i in stars.size():
+			if not stars[i].lit:
+				cands.append(i)
+	_rh_prev = rhythm_active
+	_rh_prev_t = 0.25
+	rhythm_active = -1 if cands.is_empty() else cands[_rh_rng.randi_range(0, cands.size() - 1)]
+	_rh_t = 0.0
+
+
+func _rhythm_struck(target: PuzzleTarget) -> void:
+	if target.lit:
+		return
+	if target.index == rhythm_active or (target.index == _rh_prev and _rh_prev_t > 0.0):
+		target.set_lit(true)
+		Sfx.play("tell_gold", -8.0, 1.0 + 0.1 * float(lit_count()))
+		if lit_count() >= stars.size():
+			_stars_done = true
+			progress.emit("RİTİM TAMAM")
+			_check_solved()
+		elif target.index == rhythm_active:
+			_rh_next()
+	else:
+		_unlight_stars()
+		failed.emit()
+		progress.emit("KAÇIRDIN")
+		Sfx.play("ui_deny", -4.0)
+		_rh_next()
+
+
+func lit_count() -> int:
+	var n := 0
+	for st in stars:
+		if st.lit:
+			n += 1
+	return n
+
+
+func _tick_rhythm(delta: float) -> void:
+	_rh_t += delta
+	_rh_prev_t = maxf(_rh_prev_t - delta, 0.0)
+	if rhythm_active >= 0:
+		stars[rhythm_active].hint_t = 0.2
+	if _rh_t >= float(spec.get("rhythm_step", 1.5)):
+		_rh_next()
 
 
 func lit_sum() -> int:
@@ -293,6 +360,9 @@ func _on_star_struck(target: PuzzleTarget) -> void:
 		return
 	if bool(spec.get("sum", false)):
 		_sum_struck(target)
+		return
+	if bool(spec.get("rhythm", false)):
+		_rhythm_struck(target)
 		return
 	_show_t = IDLE  # vururken ipucu animasyonu kesilir
 	_idle_t = 0.0
@@ -398,7 +468,10 @@ func _process(delta: float) -> void:
 				if _lit_left[i] <= 0.0:
 					crystals[i].set_lit(false)
 					_hits[i] = 0
-	if not _stars_done and not stars.is_empty() and not bool(spec.get("lights", false)) and not bool(spec.get("sum", false)):
+	if bool(spec.get("rhythm", false)):
+		if not _stars_done and not stars.is_empty():
+			_tick_rhythm(delta)
+	elif not _stars_done and not stars.is_empty() and not bool(spec.get("lights", false)) and not bool(spec.get("sum", false)):
 		_tick_stars(delta)
 	if not plates.is_empty() and near:
 		_tick_plates(delta)
@@ -473,6 +546,8 @@ func _draw() -> void:
 			GameFont.draw_centered(self, str(i + 1), plates[i] + Vector2(0.0, -34.0), 26, Color(1.0, 0.82, 0.3, 1.0 if (lit or next_up) else 0.45))
 	if not is_solved and bool(spec.get("lights", false)):
 		GameFont.draw_centered(self, "Bir yıldıza vur: o ve komşuları döner. Hepsini yak.", Vector2(width * 0.5, 130.0), 22, Color(1, 1, 1, 0.75))
+	elif not is_solved and bool(spec.get("rhythm", false)):
+		GameFont.draw_centered(self, "Yalnız PARLAYAN yıldıza vur. Yanmayana vurursan baştan.", Vector2(width * 0.5, 130.0), 22, Color(1, 1, 1, 0.75))
 	elif not is_solved and bool(spec.get("sum", false)):
 		GameFont.draw_centered(self, "HEDEF %d" % target_sum, Vector2(width * 0.5, 120.0), 52, Color(1.0, 0.82, 0.3, 0.95))
 		GameFont.draw_centered(self, "Yakılanların toplamı: %d. Aşarsan hepsi söner." % lit_sum(), Vector2(width * 0.5, 160.0), 22, Color(1, 1, 1, 0.75))
