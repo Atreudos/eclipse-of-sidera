@@ -19,6 +19,9 @@ const NPCS := {
 	"ressam": {"name": "Gezgin Ressam", "title": "Portreci", "tint": Color(0.9, 0.6, 0.45)},
 	"kapici": {"name": "Kapıcı", "title": "Bekçi", "tint": Color(0.6, 0.65, 0.5)},
 	"sigortaci": {"name": "Kule Sigortacısı", "title": "Poliçeci", "tint": Color(0.55, 0.55, 0.7)},
+	"mira_son": {"name": "Mira", "title": "Bekleyen", "tint": Color(1.0, 0.85, 0.5)},
+	"el": {"name": "Küçük El", "title": "Anı", "tint": Color(0.7, 0.85, 1.0)},
+	"umbra_son": {"name": "Umbra", "title": "Gölge", "tint": Color(0.75, 0.5, 1.0)},
 }
 
 
@@ -48,6 +51,8 @@ static func pocket_npc(floor_no: int) -> String:
 static func dialogue(id: String, floor_no: int = 1) -> Dictionary:
 	if id == "mira":
 		return _mira(floor_no)
+	if Finale.has(id):
+		return Finale.dialogue(id)
 	if NpcExtra.has(id):
 		return NpcExtra.dialogue(id)
 	if POCKET.has(id):

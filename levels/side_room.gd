@@ -5,6 +5,10 @@ extends Node2D
 
 const WIDTH := 1300.0
 const KEY_WIDTH := 2300.0
+## ZİRVE (son kat sonrası anı koridoru): Mira, Küçük El, Umbra ve sondaki KAPI.
+const FINALE_WIDTH := 3500.0
+const FINALE_XS := [760.0, 1560.0, 2360.0]
+const FINALE_DOOR_X := 3200.0
 const WALL := 80.0
 const DOOR_X := 150.0
 const NPC_X := 560.0
@@ -22,13 +26,16 @@ var width := WIDTH
 var key_taken := false
 var key_item: KeyPickup = null
 var chests: Array[Chest] = []
+## "finale": konuşma durakları ve sondaki kapı.
+var stations: Array[Npc] = []
+var exit_door: SideDoor = null
 
 
 ## `x_left`: odanın sol kenarı (dünya). `rng`: sandık türleri için.
 func build(x_left: float, floor_n: int, npc_id: String, rng: RandomNumberGenerator, kind_name: String = "npc") -> void:
 	floor_no = floor_n
 	kind = kind_name
-	width = KEY_WIDTH if kind == "key" else WIDTH
+	width = KEY_WIDTH if kind == "key" else (FINALE_WIDTH if kind == "finale" else WIDTH)
 	name = "SideRoom%d" % floor_n
 	position = Vector2(x_left, 0.0)
 	rect = Rect2(x_left, 0.0, width, RoomLayouts.HEIGHT)
@@ -55,10 +62,32 @@ func build(x_left: float, floor_n: int, npc_id: String, rng: RandomNumberGenerat
 		npc.position = Vector2(NPC_X, RoomLayouts.FLOOR_Y)
 		add_child(npc)
 	match kind:
+		"finale":
+			_build_finale()
 		"key":
 			_build_key_parkour()
 		"treasure":
 			_build_treasure(rng)
+
+
+## ZİRVE: yürünen anı koridoru. Üç durak (Mira, Küçük El, Umbra) ve sondaki KAPI.
+func _build_finale() -> void:
+	for i in FINALE_XS.size():
+		var id: String = Finale.IDS[i]
+		var st := Npc.new()
+		st.name = "Station_" + id
+		st.npc_id = id
+		st.display_name = NpcTalk.display_name(id)
+		st.tint = NpcTalk.tint(id)
+		st.position = Vector2(FINALE_XS[i], RoomLayouts.FLOOR_Y)
+		add_child(st)
+		stations.append(st)
+	exit_door = SideDoor.new()
+	exit_door.name = "FinaleDoor"
+	exit_door.label = "KAPI"
+	exit_door.accent = Color(1.0, 0.9, 0.55)
+	exit_door.position = Vector2(FINALE_DOOR_X, RoomLayouts.FLOOR_Y)
+	add_child(exit_door)
 
 
 ## Anahtar parkuru: basamaklar, fırlatıcı, sonda anahtar. Düşersen zemine inersin (ölüm yok), tekrar denersin.

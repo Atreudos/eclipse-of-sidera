@@ -204,21 +204,24 @@ func _draw_card(w: float, h: float) -> void:
 ## Sonlara göre kapanış kartları (her biri CARD_T sn); son kartın ardından "SON: ..." başlığı gelir.
 const EPILOGUES := {
 	"birlikte": {"title": "SON: BİRLİKTE", "cards": [
-		"Fenerlerin hepsi yandı. Kule ilk kez ışıkla doldu.",
-		"Umbra'nın elini tuttun. Yıldız kırıntıları kuleyi serbest bıraktı.",
-		"Sidera ve gölgesi, kapıdan yan yana çıktı.",
+		"On yedi kırıntı birleşti. Kule, aldığı her hatırayı geri verdi.",
+		"Küçük el, Sidera'nın eline sığdı. Mira artık bekçi değildi. Sadece Mira'ydı.",
+		"Umbra'nın elini de tuttu. Özlem, ona ait bir şeydi; onu bırakmadı.",
+		"Üçü kapıdan yan yana çıktı. Kimse kimseyi beklemedi.",
 		"Arkalarında kule boş kaldı. Ve yine de yanıyordu.",
 	]},
 	"yen": {"title": "SON: YALNIZ IŞIK", "cards": [
-		"Son fener yandı. Gölge, ışığın içinde eridi.",
-		"Sidera yalnız yürüdü. Yol hiç bu kadar aydınlık olmamıştı.",
+		"Dönmek istemeyi bıraktı. Umbra ışığın içinde, yumuşakça söndü.",
+		"Mira kapıda durdu. 'Hemen dönerim' demek yerine, ilk kez 'hoşça kal' dedi.",
+		"Sidera ışığa yürüdü. Yol hiç bu kadar aydınlık olmamıştı.",
 		"Kendi ayak seslerinden başka bir şey duymuyordu.",
 		"Fenerler hep yandı. Ama yanında kimse yoktu.",
 	]},
 	"tutulma": {"title": "SON: TUTULMA", "cards": [
-		"Işık ve gölge birbirine karıştı.",
-		"Sidera'nın gölgesi artık ona karşı değil, ona aitti.",
-		"Kule ikisini de taşıdı; kimseyi geride bırakmadı.",
+		"Sidera özlemini taşımayı seçti. Umbra gölgesine katıldı.",
+		"Işık ve gölge birbirine karıştı. Küçük el, ikisinin arasında sıcak kaldı.",
+		"Mira fenerini indirdi. Artık yol gösterecek kimse yoktu; gerek de kalmamıştı.",
+		"Kule ikisini de taşıdı. Kimseyi geride bırakmadı.",
 		"Tutulma bitmedi. Sadece artık korkutmuyordu.",
 	]},
 }

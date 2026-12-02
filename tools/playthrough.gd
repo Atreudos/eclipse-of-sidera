@@ -82,7 +82,8 @@ func _go() -> void:
 				run.take_reward(0)
 			await _frames(20)
 			if boss.floor_exit == null:
-				# Son kat: geçit yok, zafer ekranı gelir.
+				# Son kat: geçit yok; ZİRVE kapısı açılır, finali bitirince zafer ekranı gelir.
+				run.dev_finale("birlikte")
 				var won := await _until(func() -> bool: return run.victory_shown, 1500)
 				print("SON KAT: zafer ekranı=%s" % str(won))
 				break

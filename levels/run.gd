@@ -59,6 +59,8 @@ var _pending_arrival := ""
 var _side_door: SideDoor = null
 var _side_t := 0.0
 var _side_switched := false
+## ZİRVE (son kat sonrası anı koridoru) bitti mi: bittiyse zafer ekranından önce eski final konuşması oynanmaz.
+var finale_done := false
 
 ## 0 = her seferinde rastgele tohum.
 @export var seed_value := 0
@@ -139,6 +141,16 @@ static func scorpius_in_wave(progress: int, wave_index: int, enemy_count: int) -
 ## Düşman sahnesinin duyuru adı: dosya adından ("scorpius.tscn" -> "SCORPIUS").
 static func enemy_title(scene: PackedScene) -> String:
 	return scene.resource_path.get_file().get_basename().to_upper()
+
+
+## Yeni düşman duyurusunun altındaki tek satırlık ipucu (mekaniği tanıtır).
+const ENEMY_HINTS := {
+	"capricorn": "YERE İNİNCE ŞOK DALGASI: ÜSTÜNDEN ZIPLA",
+	"pisces": "DALIŞTAN SONRA KARAYA VURUR: O AN VUR",
+	"virgo": "DOSTLARINA KALKAN VERİR: ÖNCE ONU DÜŞÜR",
+	"comet": "BOMBAYA VUR: DÜŞMANLARA GERİ GİDER",
+	"aquarius": "SU BİRİKİNTİSİNDEN ÇIK",
+}
 
 
 ## Katın Gölge odasındaki patron: hep Umbra; kata göre yeteneği ve gücü `Room.spawn_meta["floor"]` ile belirlenir (UmbraKit).
@@ -709,8 +721,47 @@ func _on_puzzle_solved(shard_total: int) -> void:
 		hud.announcer.push_runs([["YILDIZ KIRINTISI  ", Color(0.6, 0.85, 1.0)], [str(shard_total), GameFont.YELLOW]], 40, 2.6)
 
 
+## Son Gölge yenilince oyun bitmez: boss odasında "ZİRVE" kapısı açılır (arkasında anı koridoru, `Finale`).
+func _open_finale_door(room: Room) -> void:
+	Finale.begin()
+	finale_done = false
+	var d := SideDoor.new()
+	d.name = "FinaleEntry"
+	d.label = "ZİRVE"
+	d.accent = Color(1.0, 0.9, 0.55)
+	d.position = Vector2(room.rect.size.x * 0.5, RoomLayouts.FLOOR_Y)
+	d.set_meta("side_kind", "finale")
+	room.add_child(d)
+	d.used.connect(_on_side_door_used)
+	hud.announcer.push("*Kulenin tepesinde bir kapı belirdi. Üstünde: ZİRVE.*", GameFont.WHITE, 30, 3.0)
+
+
+## Test/bot: ZİRVE'yi atlayıp seçilen sonla zafere gider (gerçek akış: kapı, üç konuşma, KAPI).
+func dev_finale(ending_name: String = "yen") -> void:
+	Story.set_flag("fin_mira", true)
+	Story.set_flag("fin_hand", true)
+	Story.set_flag("ending", ending_name)
+	_finale_exit()
+
+
+## ZİRVE'nin sonundaki KAPI: Mira'yla konuşulup bir son seçilmeden açılmaz. Açılınca oyun biter (zafer ekranı).
+func _finale_exit() -> void:
+	var why := Finale.door_block_reason()
+	if why != "":
+		hud.announcer.push(why, GameFont.WHITE, 28, 2.4)
+		return
+	finale_done = true
+	if player != null and is_instance_valid(player):
+		player.input_locked = true
+	Sfx.play("door_open", -4.0, 1.2)
+	_begin_victory()
+
+
 func _on_side_door_used(door: SideDoor) -> void:
 	if _trans != Trans.NONE or _side_dir != "" or player == null or not is_instance_valid(player) or player.dead:
+		return
+	if in_side_room and is_instance_valid(side_room) and side_room.kind == "finale" and door == side_room.exit_door:
+		_finale_exit()
 		return
 	if not in_side_room:
 		var cr := current_room()
@@ -770,12 +821,19 @@ func _side_switch() -> void:
 			ch.looted.connect(_on_chest_looted)
 		if side_room.npc != null:
 			side_room.npc.requested.connect(_on_npc_requested)
+		for st in side_room.stations:
+			st.requested.connect(_on_npc_requested)
+		if side_room.exit_door != null:
+			side_room.exit_door.used.connect(_on_side_door_used)
 		side_room.return_door.used.connect(_on_side_door_used)
 		player.global_position = side_room.entry_pos()
 		camera.set_bounds(side_room.camera_rect(), true)
 		in_side_room = true
 		if _side_kind == "npc":
 			hud.announcer.push("ARA ODA", GameFont.YELLOW, 52, 1.4)
+		elif _side_kind == "finale":
+			hud.announcer.push("ZİRVE", GameFont.YELLOW, 60, 2.0)
+			hud.announcer.push("*Işıkta üç gölge bekliyor. Yürü.*", GameFont.WHITE, 28, 2.6)
 		elif _side_kind == "key":
 			hud.announcer.push("Parkurun sonunda bir şey parlıyor.", GameFont.WHITE, 28, 2.4)
 	else:
@@ -993,6 +1051,9 @@ func _announce_new_enemies(wave: Array) -> void:
 			continue
 		seen_enemies[key] = true
 		hud.announcer.push_runs([["YENİ DÜŞMAN  ", GameFont.WHITE], [enemy_title(scene), GameFont.YELLOW]], 46, 1.7)
+		var hint := str(ENEMY_HINTS.get(key.get_file().get_basename(), ""))
+		if hint != "":
+			hud.announcer.push(hint, GameFont.WHITE, 26, 2.0)
 
 
 func _on_room_cleared(room: Room) -> void:
@@ -1008,7 +1069,10 @@ func _on_room_cleared(room: Room) -> void:
 	if room.kind == FloorPlan.Kind.BOSS:
 		if FloorPlan.is_final_floor(room.floor_no):
 			hud.announcer.push("GÖLGE YENİLDİ", GameFont.YELLOW, 64, 2.2)
-			_begin_victory()
+			if story_enabled and floors_enabled:
+				_open_finale_door(room)
+			else:
+				_begin_victory()
 		else:
 			hud.announcer.push_runs([["GÖLGE YENİLDİ", GameFont.YELLOW]], 58, 2.2)
 			hud.announcer.push_runs([["SUNAKTAN BİR EŞYA SEÇ", GameFont.WHITE]], 32, 2.6)
@@ -1161,7 +1225,7 @@ func show_victory() -> void:
 	if victory_shown:
 		return
 	victory_shown = true
-	if story_enabled and player != null and is_instance_valid(player) and not player.dead and hud.dialogue_menu.talk(player, NpcTalk.ending_dialogue(int(Story.get_flag("shards", 0))), "Umbra"):
+	if story_enabled and not finale_done and player != null and is_instance_valid(player) and not player.dead and hud.dialogue_menu.talk(player, NpcTalk.ending_dialogue(int(Story.get_flag("shards", 0))), "Umbra"):
 		hud.dialogue_menu.closed.connect(_show_victory_screen, CONNECT_ONE_SHOT)
 		return
 	_show_victory_screen()

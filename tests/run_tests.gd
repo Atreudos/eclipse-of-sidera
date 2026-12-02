@@ -186,6 +186,7 @@ func _run_all() -> void:
 		"burc_farkli": _test_distinct_enemies,
 		"umbra_kacis": _test_umbra_escape,
 		"son_kapanis": _test_epilogue,
+		"zirve": _test_zirve,
 		"silah_nisangah": _test_auto_aim,
 		"silah_kayit": _test_weapon_save,
 		"silah_envanter": _test_inventory_weapons,
@@ -8115,13 +8116,13 @@ func _test_epilogue() -> void:
 		ov.shards = 12
 		_world.add_child(ov)
 		var cards := ov.epilogue_cards()
-		check(cards.size() == 4 and ov.epilogue_time() > 4.0 * RunOverlay.CARD_T, "%s: 4 kapanış kartı" % e)
+		check(cards.size() == 5 and ov.epilogue_time() > 5.0 * RunOverlay.CARD_T, "%s: 5 kapanış kartı" % e)
 		check(str((RunOverlay.EPILOGUES[e] as Dictionary)["title"]).begins_with("SON: "), "%s: son başlığı var" % e)
 		check(ov.epilogue_active(), "%s: kartlar oynuyor" % e)
 		ov._victory_t = 1.0
 		ov.skip_epilogue()
 		check(is_equal_approx(ov._victory_t, RunOverlay.CARD_T), "%s: geçince sonraki karta atlar" % e)
-		ov._victory_t = 3.5 * RunOverlay.CARD_T + 0.2
+		ov._victory_t = 4.5 * RunOverlay.CARD_T + 0.2
 		ov.skip_epilogue()
 		check(not ov.epilogue_active(), "%s: son karttan geçince özete düşer" % e)
 		ov.queue_free()
@@ -8662,6 +8663,10 @@ func _test_distinct_enemies() -> void:
 	await _new_world("Farklı mekanikli düşmanlar: Başak kalkanı, Oğlak şok dalgası, Balık dalışı")
 	var p := _spawn_player(300.0)
 	await _frames(3)
+	var hints_ok := true
+	for k in RunController.ENEMY_HINTS.keys():
+		hints_ok = hints_ok and ResourceLoader.exists("res://actors/enemies/%s.tscn" % str(k)) and str(RunController.ENEMY_HINTS[k]).length() > 8
+	check(hints_ok and RunController.ENEMY_HINTS.has("capricorn") and RunController.ENEMY_HINTS.has("virgo"), "yeni düşman ipuçları: her biri gerçek bir düşmana bağlı")
 	# --- Koruma kalkanı (EnemyBase): ilk vuruşu yutar
 	var t := _spawn_zodiac("taurus", 900.0)
 	var hp0 := t.health
@@ -9422,6 +9427,63 @@ func _test_puzzles() -> void:
 	GameState.slot = saved_slot
 	Story.reset_fallback()
 	Chest.opened_ids = {}
+
+
+## ZİRVE: son Gölge'den sonra oyun bitmez; anı koridoru, üç konuşma, bayrak kapısı, sona göre kapanış.
+func _test_zirve() -> void:
+	await _new_world("ZİRVE: son boss sonrası finale kapısı, konuşmalar, KAPI kilidi")
+	Story.reset_fallback()
+	for sh in [0, 9, NpcTalk.SHARD_TOTAL]:
+		Story.set_flag("shards", sh)
+		Finale.begin()
+		check(Story.has("shards_all") == (sh >= NpcTalk.SHARD_TOTAL), "kırıntı %d: shards_all doğru" % sh)
+		for id in Finale.IDS:
+			check(Dialogue.problems(NpcTalk.dialogue(id, 18)).is_empty(), "%s konuşması geçerli (kırıntı %d)" % [id, sh])
+	check(NpcTalk.display_name("mira_son") == "Mira" and NpcTalk.display_name("el") == "Küçük El", "ZİRVE karakter adları")
+	Story.set_flag("shards", 5)
+	Finale.begin()
+	check(Dialogue.visible_choices(Finale.dialogue("umbra_son")["nodes"]["pick"]).size() == 2, "kırıntı eksik: Umbra iki yol sunar")
+	Story.set_flag("shards", NpcTalk.SHARD_TOTAL)
+	Finale.begin()
+	check(Dialogue.visible_choices(Finale.dialogue("umbra_son")["nodes"]["pick"]).size() == 3, "17 kırıntı: üçüncü yol açılır")
+	check(Finale.door_block_reason() != "" and not Story.has("ending"), "başlangıçta KAPI kilitli, son seçilmemiş")
+	Story.set_flag("fin_mira", true)
+	check(Finale.door_block_reason() != "", "yalnız Mira'yla konuşunca da kilitli")
+	Dialogue.apply_set("ending=birlikte,fin_umbra")
+	check(Finale.door_block_reason() == "", "Mira + karar: KAPI açık")
+	Finale.begin()
+	check(not Story.has("ending") and not Story.has("fin_mira"), "begin() eski koşunun seçimini sıfırlar")
+	# Gerçek akış
+	GameState.god_mode = true
+	var run := _start_run(9090, true)
+	run.story_enabled = true
+	await _frames(5)
+	var room := await _run_to_boss_room(run, FloorPlan.FLOOR_COUNT)
+	await _wait_until(func() -> bool: return room.alive_count() >= 1, 360)
+	run.skip_room()
+	await _frames(10)
+	check(not run.won, "boss ölünce oyun bitmez")
+	var entry := room.get_node_or_null("FinaleEntry") as SideDoor
+	check(entry != null and entry.label == "ZİRVE", "ZİRVE kapısı boss odasında")
+	run._on_side_door_used(entry)
+	var inside := await _wait_until(func() -> bool: return run.in_side_room and run.side_room != null and run.side_room.kind == "finale", 240)
+	check(inside, "ZİRVE'ye girildi")
+	await _wait_until(func() -> bool: return run._side_dir == "", 240)
+	if inside:
+		check(run.side_room.stations.size() == 3 and run.side_room.exit_door != null, "üç durak ve çıkış kapısı")
+		run._on_side_door_used(run.side_room.exit_door)
+		await _frames(3)
+		check(not run.won, "karar verilmeden KAPI açılmaz")
+		Story.set_flag("fin_mira", true)
+		run._on_side_door_used(run.side_room.exit_door)
+		check(not run.won, "Umbra ile konuşulmadan KAPI açılmaz")
+		Dialogue.apply_set("ending=yen,fin_umbra")
+		run._on_side_door_used(run.side_room.exit_door)
+		check(run.won and run.finale_done, "karar sonrası KAPI zaferi açar")
+	GameState.god_mode = false
+	run.queue_free()
+	await _frames(2)
+	Story.reset_fallback()
 
 
 func _test_story_endings() -> void:
