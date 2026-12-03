@@ -72,6 +72,8 @@ var floor_exit: FloorExit = null
 var shop: ShopStand = null
 ## Gölge odasında, Gölge yenilince çıkan ödül sunakları (yoksa null).
 var reward: RewardStand = null
+## Gölge odasında bekleyen fener (hikâye kipinde; yoksa null). Ödül seçilince hazır olur, yakılınca kat geçidi açılır.
+var lantern: LanternStand = null
 ## true iken oda temizlense de kat geçidi AÇILMAZ (ödül seçilene kadar). `release_exit()` açar.
 var hold_exit := false
 ## Odanın DÜNYA dikdörtgeni (x, 0, genişlik, 720).
@@ -122,8 +124,8 @@ static func palette_for(room_index: int) -> Dictionary:
 ## Katın paleti: tema her 4 katta değişir, temanın içinde her kat tonu azıcık kayar.
 static func palette_for_floor(floor_no: int) -> Dictionary:
 	var f := maxi(floor_no, 1) - 1
-	var base: Dictionary = PALETTES[mini(f / FloorPlan.FLOORS_PER_THEME, PALETTES.size() - 1)]
-	var shift := float(f % FloorPlan.FLOORS_PER_THEME) * HUE_STEP
+	var base: Dictionary = PALETTES[mini(FloorPlan.theme_index(f + 1), PALETTES.size() - 1)]
+	var shift := float(FloorPlan.theme_step(f + 1)) * HUE_STEP
 	if is_zero_approx(shift):
 		return base
 	var out := {}
@@ -194,7 +196,7 @@ func _build_puzzle(kind_name: String, width: float) -> void:
 	reward_chest.name = "RewardChest"
 	reward_chest.kind = "rich"
 	reward_chest.locked = true
-	reward_chest.floor_no = floor_no
+	reward_chest.floor_no = FloorPlan.tier_of(floor_no)
 	reward_chest.chest_id = "puzzle_f%d_s%d" % [floor_no, slot]
 	reward_chest.seed_value = (_rng.randi() if _rng != null else 7) % 1000000 + 1
 	reward_chest.position = Vector2(PuzzleLogic.chest_x(width), RoomLayouts.FLOOR_Y)

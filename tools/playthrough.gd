@@ -1,5 +1,5 @@
 extends Node
-## Tam koşu botu: 18 katı da sırayla geçer (odaları atlar, kapılardan yürür, Gölge ödülünü alır, kat geçidinden iner).
+## Tam koşu botu: 12 katı da sırayla geçer (odaları atlar, kapılardan yürür, Gölge ödülünü alır, kat geçidinden iner).
 ## Takılma ve motor hatalarını görmek içindir. Çalıştırma:
 ##   xvfb-run -a -s "-screen 0 1280x720x24" env LIBGL_ALWAYS_SOFTWARE=1 \
 ##     godot --path . --rendering-driver opengl3 --fixed-fps 60 res://tools/playthrough.tscn -- <tohum> 2>&1 | grep -v ObjectDB
@@ -81,6 +81,10 @@ func _go() -> void:
 			if run.reward_choice != null:
 				run.take_reward(0)
 			await _frames(20)
+			if boss.lantern != null:
+				await _until(func() -> bool: return boss.lantern.is_ready(), 120)
+				run.dev_light_lantern()
+				await _until(func() -> bool: return boss.floor_exit != null and boss.floor_exit.is_open(), 400)
 			if boss.floor_exit == null:
 				# Son kat: geçit yok; ZİRVE kapısı açılır, finali bitirince zafer ekranı gelir.
 				run.dev_finale("birlikte")

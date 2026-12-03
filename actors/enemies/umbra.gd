@@ -1453,7 +1453,7 @@ func _on_death() -> void:
 	EventBus.screen_flash.emit(Color(0.8, 0.65, 1.0), 0.55, 0.7)
 	EventBus.screen_shake.emit(14.0, 0.6)
 	Hitstop.freeze(0.2)
-	if FloorPlan.is_final_floor(floor_no):
+	if floor_no >= FloorPlan.TIER_COUNT:
 		Hitstop.slowmo(0.28, 1.6)  # son Gölge: ölüm yavaş çekimde
 	Sfx.play("kill", 0.0, 0.7)
 	for i in 3:

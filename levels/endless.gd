@@ -56,12 +56,12 @@ static func is_shop_wave(w: int) -> bool:
 
 ## Dükkân rafının "kat"ı: ilerledikçe daha değerli eşyalar (1 .. 18). Efsanevi eşya yine dükkâna girmez.
 static func shop_floor(w: int) -> int:
-	return clampi(1 + (maxi(w, 1) - 1) / 4, 1, FloorPlan.FLOOR_COUNT)
+	return clampi(1 + (maxi(w, 1) - 1) / 4, 1, FloorPlan.TIER_COUNT)
 
 
 ## Yeni düşmanların (Aries, Cancer...) açılması için dalganın karşılık geldiği "kat": 1 + dalga / 3 (1 .. 18).
 static func roster_floor(w: int) -> int:
-	return clampi(1 + maxi(w, 1) / 3, 1, FloorPlan.FLOOR_COUNT)
+	return clampi(1 + maxi(w, 1) / 3, 1, FloorPlan.TIER_COUNT)
 
 
 ## `w`. dalganın düşman listesi (karışık sırada).

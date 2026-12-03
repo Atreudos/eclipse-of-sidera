@@ -1,7 +1,7 @@
 class_name Finale
 extends RefCounted
 ## ZİRVE: son Gölge yenildikten sonra oyun BİTMEZ. Boss odasında "ZİRVE" kapısı açılır; arkasında yürünen bir anı koridoru vardır:
-## Mira (gerçek: Sidera'nın geride bıraktığı küçük el), Küçük El (anı), Umbra (son karar). Sondaki KAPI, seçilen sona açılır.
+## Mira (gerçek: Sidera'nın geride bıraktığı küçük el), Küçük El (anı), Umbra (son karar). Sondaki SON FENER (12.), karar verilince yanar ve oyun biter.
 ## Seçim `ending` bayrağına ("yen" / "tutulma" / "birlikte") yazılır; kapanış kartları buna göre oynar.
 
 const IDS := ["mira_son", "el", "umbra_son"]
@@ -19,16 +19,16 @@ static func begin() -> void:
 		Story.set_flag(k, "" if k == "ending" else false)
 	var shards := int(Story.get_flag("shards", 0))
 	Story.set_flag("shards_all", shards >= NpcTalk.SHARD_TOTAL)
-	Story.set_flag("shards_half", shards >= 9)
+	Story.set_flag("shards_half", shards >= 6)
 	Story.set_flag("finale_seen", true)
 
 
-## KAPI açık mı: Mira'yla konuşulmuş ve bir son seçilmiş olmalı. Değilse neden (boşsa açık).
+## SON FENER yakılabilir mi: Mira'yla konuşulmuş ve bir son seçilmiş olmalı. Değilse neden (boşsa açık).
 static func door_block_reason() -> String:
 	if not Story.has("fin_mira"):
-		return "*Kapı kıpırdamıyor. Önce Mira'yla konuş.*"
+		return "*Fener yanmak istemiyor. Önce Mira'yla konuş.*"
 	if not Story.has("ending"):
-		return "*Kapı kıpırdamıyor. Umbra'yla konuş ve karar ver.*"
+		return "*Fener yanmak istemiyor. Umbra'yla konuş ve karar ver.*"
 	return ""
 
 
@@ -47,7 +47,7 @@ static func _mira() -> Dictionary:
 	if Story.has("fin_mira"):
 		var chosen := Story.has("ending")
 		return {"speaker": "Mira", "start": "done", "nodes": {
-			"done": {"text": "Kapı sende, Sidera. Karar verdiysen yürü. Vermediysen... Umbra seni bekliyor." if not chosen else "Seçtin. Kapı açık. Ben hep buradayım. Bu sefer bunu korkmadan söylüyorum.", "next": "end"},
+			"done": {"text": "Fener sende, Sidera. Karar verdiysen yak. Vermediysen... Umbra seni bekliyor." if not chosen else "Seçtin. Son fener seni bekliyor. Ben hep buradayım. Bu sefer bunu korkmadan söylüyorum.", "next": "end"},
 		}}
 	return {"speaker": "Mira", "start": "a", "nodes": {
 		"a": {"text": "Son fener yandı. Duyuyor musun? Kule ilk kez sustu.", "next": "b"},
@@ -59,7 +59,7 @@ static func _mira() -> Dictionary:
 			{"text": "Neden bana hiç söylemedin?", "next": "f2"},
 			{"text": "Çok mu geç kaldım?", "next": "f3"},
 		]},
-		"f1": {"text": "Evet. Sen on sekiz kat çıkarken ben on sekiz fener yaktım. Her kat bir yıl gibiydi.", "next": "g"},
+		"f1": {"text": "Evet. Sen on iki kat çıkarken ben on iki fener yaktım. Her kat bir yıl gibiydi.", "next": "g"},
 		"f2": {"text": "Hatırlanmayan bir sevgi, anlatılınca yalana dönüşür. Kendin bulmalıydın. Buldun.", "next": "g"},
 		"f3": {"text": "Hayır. Geç kalmak, hiç gelmemekten çok farklı bir şey. Sen geldin.", "next": "g"},
 		"g": {"text": "Küçük El'e dokun, eğer hazırsan. Sonra Umbra'yla konuş. O senin dönmek isteğinden doğdu; seni en çok o özledi.", "set": "fin_mira", "next": "end"},
@@ -70,7 +70,7 @@ static func _mira() -> Dictionary:
 static func _hand() -> Dictionary:
 	var clarity := "*Anı bulanık. Daha çok yıldız kırıntısı toplasaydın netleşirdi: yağmur, bir kapı, bir ses.*"
 	if Story.has("shards_all"):
-		clarity = "*Ve on yedi kırıntı birleşti. Hatırlıyorsun: o gece ağlamadın. Çünkü döneceğine inanıyordun.*"
+		clarity = "*Ve on bir kırıntı birleşti. Hatırlıyorsun: o gece ağlamadın. Çünkü döneceğine inanıyordun.*"
 	elif Story.has("shards_half"):
 		clarity = "*Kırıntıların yarısından fazlası seninle. Anı net: yağmur, açık bir kapı, tutunan küçük bir el.*"
 	return {"speaker": "Küçük El", "start": "again" if Story.has("fin_hand") else "a", "nodes": {
@@ -88,14 +88,14 @@ static func _hand() -> Dictionary:
 	}}
 
 
-## Umbra: son karar. Üçüncü yol yalnız 17 kırıntı toplanmışsa görünür.
+## Umbra: son karar. Üçüncü yol yalnız bütün kırıntılar toplanmışsa görünür.
 static func _umbra() -> Dictionary:
 	var chosen := Story.has("ending")
 	var nodes := {
 		"a": {"text": "*Umbra, yanan fenerlerin gölgesinde duruyor. İlk kez saldırmıyor.*", "next": "b"},
 		"b": {"text": "Biliyorum. Sen hatırladın.", "next": "c"},
 		"c": {"text": "Ben senin dönmek isteğinden doğdum, Sidera. Beni her yendiğinde biraz daha hafifledin... ve biraz daha unuttun.", "next": "d"},
-		"d": {"text": "Kapının ardında iki yol var. Üçüncüsü yalnız hepsini toplayanlara açılır. Hangisi?", "next": "pick"},
+		"d": {"text": "Fenerin ardında iki yol var. Üçüncüsü yalnız hepsini toplayanlara açılır. Hangisi?", "next": "pick"},
 		"pick": {"text": "Karar senin.", "choices": [
 			{"text": "Dönmek istemeyi bırakıyorum. Işığa yürüyorum.", "next": "y1"},
 			{"text": "Özlemimi taşıyorum. Sen de benimle gel.", "next": "k1"},
@@ -103,11 +103,11 @@ static func _umbra() -> Dictionary:
 		]},
 		"y1": {"text": "Anlıyorum. O hâlde ben sönüyorum. Sen yalnız ama hafif yürürsün. Mira'ya... güle güle de.", "set": "ending=yen,fin_umbra", "next": "ok"},
 		"k1": {"text": "Özlem de senindir; onu yanında taşı. Karanlık da ışığın bir yüzü. Gidelim.", "set": "ending=tutulma,fin_umbra", "next": "ok"},
-		"b1": {"text": "Üç el... Hepsini toplamışsın. O zaman bu kez kimse beklemeyecek.", "set": "ending=birlikte,fin_umbra", "next": "ok"},
-		"ok": {"text": "*Kapı açıldı. İstersen kararını değiştirebilirsin: kapıdan geçene kadar.*", "next": "end"},
+		"b1": {"text": "Üç el... On bir kırıntının hepsini toplamışsın. O zaman bu kez kimse beklemeyecek.", "set": "ending=birlikte,fin_umbra", "next": "ok"},
+		"ok": {"text": "*Fener hazır. İstersen kararını değiştirebilirsin: yakana kadar.*", "next": "end"},
 		"again": {"text": "Kararını verdin. Değiştirmek ister misin?", "choices": [
 			{"text": "Evet, yeniden düşüneceğim.", "next": "pick"},
-			{"text": "Hayır. Kapıya gidiyorum.", "next": "end", "cancel": true},
+			{"text": "Hayır. Fenere gidiyorum.", "next": "end", "cancel": true},
 		]},
 	}
 	return {"speaker": "Umbra", "start": "again" if chosen else "a", "nodes": nodes}

@@ -453,6 +453,10 @@ static func _effects() -> void:
 	g = "Lobi, dükkân ve sunak efektleri"
 	_add(S, g, "fx_item_pickup", "Eşya alınınca ya da satın alınınca ışık patlaması", 160, 160, "8", false, 0.4, CENTER, 6, false)
 	_add(S, g, "fx_umbra_grab", "Umbra'nın gölge eli sunakta seçilmeyen eşyayı alıyor", 256, 256, "10", false, 0.8, "alt orta (sunak)", 6, false)
+	g = "Fener (oyunun amacı: her katın sonunda bir fener yanar)"
+	_add(S, g, "lantern_dark", "Fener, SÖNÜK: taş kaide, demir direk, altıgen kafesli fener; içi karanlık, camlar soğuk. Katın Gölge odasında bekler (kaidenin üstüne 'FENER n' yazısını oyun koyar)", 128, 256, "1", false, 0.0, "alt orta (kaide)", 6)
+	_add(S, g, "lantern_ready", "Fener, HAZIR (Gölge yenilip ödül seçilince): içinde küçük bir köz, hafifçe nabız gibi parlar", 128, 256, "4", true, 0.9, "alt orta (kaide)", 6)
+	_add(S, g, "lantern_lit", "Fener, YANIK: sabit sıcak alev, camlar altın; alev hafifçe titrer (çevresindeki ışık halesini oyun çizer)", 128, 256, "6", true, 0.8, "alt orta (kaide)", 6)
 
 
 static func _world() -> void:

@@ -259,7 +259,7 @@ func make_waves(room_index: int) -> Array:
 				slots[j] = tmp
 			for i in scorpions:
 				wave[slots[i]] = SCORPIUS
-		EnemyRoster.apply(wave, int(loc["floor"]), r, w == 0)
+		EnemyRoster.apply(wave, int(loc["tier"]), r, w == 0)
 		waves.append(wave)
 	if n == 0:
 		waves[0] = [TAURUS, SAGITTA]  # ilk savaş odasında her aileden bir tane
@@ -363,9 +363,11 @@ func _build_room(index: int) -> Room:
 		if pk != "":
 			opts["puzzle"] = pk
 		if kind == FloorPlan.Kind.BOSS:
-			room.spawn_meta = {"floor": f}
+			room.spawn_meta = {"floor": FloorPlan.tier_of(f)}
 			room.hold_exit = not FloorPlan.is_final_floor(f)  # kat geçidi, Gölge ödülü seçilene kadar kapalı
 	room.build(index, x_left_of(index), layout_for(index), enemies_root, rng_for(index, "room"), make_waves(index), opts)
+	if floors_enabled and room.kind == FloorPlan.Kind.BOSS and lantern_mode() and not FloorPlan.is_final_floor(room.floor_no):
+		_setup_lantern(room)
 	if room.puzzle != null:
 		room.puzzle_progress.connect(_on_puzzle_progress)
 		room.puzzle_solved.connect(_on_puzzle_solved)
@@ -425,6 +427,8 @@ func _enter_room(index: int, first: bool = false, announce: bool = true) -> void
 func _set_hud_room(room: Room, wave_now: int, wave_total: int, is_cleared: bool) -> void:
 	if floors_enabled:
 		hud.set_room(room.slot + 1, wave_now, wave_total, is_cleared, room.floor_no, room.kind)
+		hud.overlay.lanterns = lanterns_lit(room) if lantern_mode() else 0
+		hud.overlay.lantern_total = FloorPlan.FLOOR_COUNT
 	else:
 		hud.set_room(room.index + 1, wave_now, wave_total, is_cleared)
 
@@ -468,9 +472,9 @@ func _setup_shop(room: Room) -> void:
 	var loadout: WeaponLoadout = player.loadout if player != null else null
 	if stock == null:
 		var owned: Array = player.inventory.owned_ids() if player != null and player.inventory != null else []
-		stock = ShopStock.generate(rng_for(room.index, "shop"), room.floor_no, owned, GameState.umbra_ids(), loadout)
+		stock = ShopStock.generate(rng_for(room.index, "shop"), FloorPlan.tier_of(room.floor_no), owned, GameState.umbra_ids(), loadout)
 	else:
-		stock.add_weapon_offers(loadout, room.floor_no)
+		stock.add_weapon_offers(loadout, FloorPlan.tier_of(room.floor_no))
 	shop_stock = stock
 	var stand := ShopStand.new()
 	stand.name = "Shop"
@@ -696,7 +700,7 @@ func _add_chest(room: Room, local_x: float, tag: String, r: RandomNumberGenerato
 	c.name = "Chest_" + tag
 	var roll := r.randf()
 	c.kind = "gold" if roll < 0.5 else ("item" if roll < 0.8 else "heal")
-	c.floor_no = room.floor_no
+	c.floor_no = FloorPlan.tier_of(room.floor_no)
 	c.chest_id = "%s_f%d_s%d" % [tag, room.floor_no, room.slot]
 	c.seed_value = r.randi() % 1000000 + 1
 	c.position = Vector2(local_x, RoomLayouts.FLOOR_Y)
@@ -744,7 +748,22 @@ func dev_finale(ending_name: String = "yen") -> void:
 	_finale_exit()
 
 
-## ZİRVE'nin sonundaki KAPI: Mira'yla konuşulup bir son seçilmeden açılmaz. Açılınca oyun biter (zafer ekranı).
+## 12. (SON) FENER: Mira'yla konuşulup bir son seçilmeden yanmaz. Yanınca oyun biter (kapanış kartları).
+func _on_final_lantern_used(_st: LanternStand) -> void:
+	finale_done = true
+	if player != null and is_instance_valid(player):
+		player.input_locked = true
+
+
+func _on_final_lantern_lit(st: LanternStand) -> void:
+	hud.overlay.lanterns = FloorPlan.FLOOR_COUNT
+	if is_instance_valid(st) and is_instance_valid(side_room):
+		BurstFx.spawn(side_room, st.position + Vector2(0.0, -178.0), Color(1.0, 0.95, 0.75), 40, 600.0)
+	hud.announcer.push_runs([["FENER ", GameFont.WHITE], ["%d / %d" % [FloorPlan.FLOOR_COUNT, FloorPlan.FLOOR_COUNT], GameFont.YELLOW], ["  YANDI", GameFont.WHITE]], 60, 2.6)
+	_begin_victory()
+
+
+## Test/bot kısayolu: (kapı denetimi dahil) son feneri atlayıp zafere gider.
 func _finale_exit() -> void:
 	var why := Finale.door_block_reason()
 	if why != "":
@@ -759,9 +778,6 @@ func _finale_exit() -> void:
 
 func _on_side_door_used(door: SideDoor) -> void:
 	if _trans != Trans.NONE or _side_dir != "" or player == null or not is_instance_valid(player) or player.dead:
-		return
-	if in_side_room and is_instance_valid(side_room) and side_room.kind == "finale" and door == side_room.exit_door:
-		_finale_exit()
 		return
 	if not in_side_room:
 		var cr := current_room()
@@ -823,8 +839,11 @@ func _side_switch() -> void:
 			side_room.npc.requested.connect(_on_npc_requested)
 		for st in side_room.stations:
 			st.requested.connect(_on_npc_requested)
-		if side_room.exit_door != null:
-			side_room.exit_door.used.connect(_on_side_door_used)
+		if side_room.final_lantern != null:
+			side_room.final_lantern.gate = Finale.door_block_reason
+			side_room.final_lantern.blocked.connect(func(why: String) -> void: hud.announcer.push(why, GameFont.WHITE, 28, 2.4))
+			side_room.final_lantern.used.connect(_on_final_lantern_used)
+			side_room.final_lantern.lit.connect(_on_final_lantern_lit)
 		side_room.return_door.used.connect(_on_side_door_used)
 		player.global_position = side_room.entry_pos()
 		camera.set_bounds(side_room.camera_rect(), true)
@@ -870,9 +889,9 @@ func _setup_reward(room: Room) -> void:
 	if room.reward != null or player == null or not is_instance_valid(player):
 		return
 	var owned: Array = player.inventory.owned_ids() if player.inventory != null else []
-	reward_choice = RewardChoice.generate(rng_for(room.index, "reward"), room.floor_no, owned, GameState.umbra_ids())
+	reward_choice = RewardChoice.generate(rng_for(room.index, "reward"), FloorPlan.tier_of(room.floor_no), owned, GameState.umbra_ids())
 	if reward_choice.size() == 0:
-		room.release_exit()  # eşya havuzu boş (olmaz): geçit kilitli kalmasın
+		_after_reward(room)  # eşya havuzu boş (olmaz): geçit kilitli kalmasın
 		return
 	reward_choice.taken.connect(_on_reward_taken.bind(room))
 	var stand := RewardStand.new()
@@ -901,9 +920,7 @@ func take_reward(index: int) -> String:
 ## Eşya alındı: kat geçidi açılır, ne olduğu duyurulur, koşu bir sonraki katın başına kaydedilir.
 func _on_reward_taken(item: ItemData, left: Array, room: Room) -> void:
 	if is_instance_valid(room):
-		room.release_exit()
-		if floors_enabled:
-			start_end_event(room)
+		_after_reward(room)
 	hud.announcer.push_runs([["ALINDI  ", GameFont.WHITE], [item.upper_name(), item.color()]], 40, 2.0)
 	for it in left:
 		var other := it as ItemData
@@ -911,6 +928,76 @@ func _on_reward_taken(item: ItemData, left: Array, room: Room) -> void:
 			hud.announcer.push_runs([["GÖLGE ALDI  ", Color(0.78, 0.55, 1.0)], [other.upper_name(), other.color()]], 36, 2.4)
 	if is_instance_valid(room):
 		_save_floor_checkpoint(room.floor_no + 1)
+
+
+## Ödül seçildi (ya da yok): hikâye kipinde sıra fenerde, değilse kat geçidi hemen açılır ve kat sonu olayı başlar.
+func _after_reward(room: Room) -> void:
+	if room.lantern != null and is_instance_valid(room.lantern):
+		room.lantern.make_ready()
+		hud.announcer.push_runs([["FENERİ YAK", GameFont.YELLOW]], 40, 2.6)
+		return
+	room.release_exit()
+	if floors_enabled:
+		start_end_event(room)
+
+
+# ---------------------------------------------------------------- fener
+
+## Hikâye kipinde (kat sistemiyle) her katın sonunda bir fener yakılır; testlerin kısa koşuları fener istemez.
+func lantern_mode() -> bool:
+	return story_enabled and floors_enabled
+
+
+## Yanan fener sayısı: biten katlar + (şu anki katın feneri yanıksa) 1.
+func lanterns_lit(room: Room = null) -> int:
+	var r := room if room != null else current_room()
+	if r == null or not floors_enabled:
+		return 0
+	var n := r.floor_no - 1
+	if r.lantern != null and is_instance_valid(r.lantern) and r.lantern.is_lit():
+		n += 1
+	if won and FloorPlan.is_final_floor(r.floor_no):
+		n = FloorPlan.FLOOR_COUNT
+	return clampi(n, 0, FloorPlan.FLOOR_COUNT)
+
+
+func _setup_lantern(room: Room) -> void:
+	var st := LanternStand.new()
+	st.name = "Lantern"
+	st.number = room.floor_no
+	st.accent = room.palette["accent"]
+	st.position = Vector2(float(room.layout.get("lantern_x", room.rect.size.x - 420.0)), RoomLayouts.FLOOR_Y)
+	room.add_child(st)
+	room.lantern = st
+	st.used.connect(_on_lantern_used.bind(room))
+	st.lit.connect(_on_lantern_lit.bind(room))
+
+
+func _on_lantern_used(st: LanternStand, room: Room) -> void:
+	if is_instance_valid(st) and is_instance_valid(room):
+		BurstFx.spawn(room, st.position + Vector2(0.0, -178.0), Color(1.0, 0.82, 0.4), 26, 460.0)
+
+
+func _on_lantern_lit(st: LanternStand, room: Room) -> void:
+	if not is_instance_valid(room):
+		return
+	var n := lanterns_lit(room)
+	hud.overlay.lanterns = n
+	hud.announcer.push_runs([["FENER ", GameFont.WHITE], ["%d / %d" % [n, FloorPlan.FLOOR_COUNT], GameFont.YELLOW], ["  YANDI", GameFont.WHITE]], 52, 2.4)
+	if is_instance_valid(st):
+		BurstFx.spawn(room, st.position + Vector2(0.0, -178.0), Color(1.0, 0.9, 0.6), 30, 520.0)
+	room.release_exit()
+	if floors_enabled:
+		start_end_event(room)
+
+
+## Test/bot: bu katın fenerini yakar (hazırsa). Tören başladıysa true.
+func dev_light_lantern() -> bool:
+	var r := current_room()
+	if r == null or r.lantern == null or not is_instance_valid(r.lantern):
+		return false
+	r.lantern.make_ready()
+	return r.lantern.ignite()
 
 
 ## Katın sonu olayı (StoryFloors.end_event): su baskını, altın yağmuru, taş yağışı ya da ışıkların sönmesi. Bir kez; başlarsa true.
@@ -1029,14 +1116,14 @@ func _on_wave_started(wave_number: int, wave_total: int) -> void:
 	if wave_number >= 2:
 		hud.announcer.push_runs([["DALGA ", GameFont.WHITE], [str(wave_number), GameFont.YELLOW]], 44, 1.1)
 	if room.kind == FloorPlan.Kind.BOSS:
-		_announce_boss_ability(room.floor_no)
+		_announce_boss_ability(FloorPlan.tier_of(room.floor_no))
 	else:
 		_announce_new_enemies(room.waves[wave_number - 1])
 
 
 ## Gölge'nin bu kattaki YENİ yeteneği duyurulur ("YENİ YETENEK  DUVAR TIRMANIŞI"); son katta "GERÇEK DÖVÜŞ".
 func _announce_boss_ability(floor_no: int) -> void:
-	if FloorPlan.is_final_floor(floor_no):
+	if floor_no >= FloorPlan.TIER_COUNT:
 		hud.announcer.push("GERÇEK DÖVÜŞ", Color(1.0, 0.4, 0.4), 60, 2.6)
 	else:
 		hud.announcer.push_runs([["YENİ YETENEK  ", GameFont.WHITE], [UmbraKit.ability_name(floor_no), GameFont.YELLOW]], 42, 2.4)
@@ -1378,7 +1465,7 @@ func spawn_demo_enemy(scene_path: String) -> bool:
 	if room != null:
 		m.tuning = room.tuning
 	if scene_path.ends_with("umbra.tscn"):
-		m.meta = {"floor": current_floor()}
+		m.meta = {"floor": FloorPlan.tier_of(current_floor())}
 	return true
 
 

@@ -11,6 +11,9 @@ const MARGIN_RIGHT := 112.0
 var room_number := 0
 ## Kat numarası (1'den). 0 = kat sistemi yok (eski tek şerit): yalnız "ODA n" yazılır.
 var floor_number := 0
+## Yanan fener sayısı ve toplam (alt ortada küçük bir sıra). Kat sistemi yoksa çizilmez.
+var lanterns := 0
+var lantern_total := 12
 ## Odanın türü (FloorPlan.Kind): lobi ve Gölge odasında numara yerine ad yazılır.
 var room_kind: FloorPlan.Kind = FloorPlan.Kind.COMBAT
 ## Test arenasındaki sonsuz dalga sayacı (oda yokken kullanılır).
@@ -107,6 +110,8 @@ func _draw() -> void:
 		GameFont.draw_runs_centered(self, [["DENEME MODU", GameFont.YELLOW]], Vector2(w * 0.5, 28.0), 24, pulse)
 	if not dead and not victory:
 		_draw_hud_extras(w, h)
+		if floor_number > 0:
+			_draw_lantern_row(w, h)
 	# Lobide ve Gölge odasında "ilerle" oku yok: lobide kapı baştan açık, Gölge odasında kat geçidi kendi yazısını taşır.
 	if cleared and not dead and not victory and room_kind == FloorPlan.Kind.COMBAT:
 		_draw_go_hint(w, h)
@@ -204,7 +209,7 @@ func _draw_card(w: float, h: float) -> void:
 ## Sonlara göre kapanış kartları (her biri CARD_T sn); son kartın ardından "SON: ..." başlığı gelir.
 const EPILOGUES := {
 	"birlikte": {"title": "SON: BİRLİKTE", "cards": [
-		"On yedi kırıntı birleşti. Kule, aldığı her hatırayı geri verdi.",
+		"On bir kırıntı birleşti. Kule, aldığı her hatırayı geri verdi.",
 		"Küçük el, Sidera'nın eline sığdı. Mira artık bekçi değildi. Sadece Mira'ydı.",
 		"Umbra'nın elini de tuttu. Özlem, ona ait bir şeydi; onu bırakmadı.",
 		"Üçü kapıdan yan yana çıktı. Kimse kimseyi beklemedi.",
@@ -226,7 +231,7 @@ const EPILOGUES := {
 	]},
 }
 const CARD_T := 4.4
-const LANTERNS := 18
+const LANTERNS := 12
 
 
 func epilogue_cards() -> Array:
@@ -266,7 +271,7 @@ func _draw_epilogue(w: float, h: float) -> void:
 		var sy := float((i * 104729) % int(h * 0.7))
 		var tw := 0.35 + 0.65 * absf(sin(_t * (0.6 + float(i % 7) * 0.15) + float(i)))
 		draw_circle(Vector2(sx, sy), 1.0 + float(i % 3) * 0.6, Color(1.0, 0.95, 0.8, 0.5 * tw * bg))
-	# Fenerler: 18 kat = 18 fener; kartlar ilerledikçe sırayla yanar.
+	# Fenerler: 12 kat = 12 fener; kartlar ilerledikçe sırayla yanar.
 	var lit := int(clampf((_victory_t / maxf(total, 0.1)) * float(LANTERNS) * 1.4, 0.0, float(LANTERNS)))
 	for i in LANTERNS:
 		var lx := w * 0.5 + (float(i) - float(LANTERNS - 1) * 0.5) * 56.0
@@ -316,6 +321,25 @@ func _draw_victory(w: float, h: float) -> void:
 	GameFont.draw_runs_centered(self, [["M", GameFont.YELLOW], ["  ANA MENÜ", GameFont.WHITE]], Vector2(w * 0.5, h * 0.82 + 42.0), 28, k_hint * 0.85)
 
 
+## Alt ortada küçük fener sırası: yanan fenerler altın, yanmayanlar soluk çerçeve. Yeni yanan fener kısa süre parlar.
+func _draw_lantern_row(w: float, h: float) -> void:
+	var n := lantern_total
+	var step := 26.0
+	var x0 := w * 0.5 - float(n - 1) * 0.5 * step
+	var y := h - 30.0
+	for i in n:
+		var x := x0 + float(i) * step
+		var on := i < lanterns
+		var pulse := 0.0
+		if on and i == lanterns - 1:
+			pulse = 0.5 + 0.5 * sin(_t * 3.0)
+		draw_rect(Rect2(x - 4.0, y - 7.0, 8.0, 14.0), Color(1.0, 0.8, 0.3, 0.95) if on else Color(0.2, 0.18, 0.25, 0.7))
+		draw_rect(Rect2(x - 4.0, y - 7.0, 8.0, 14.0), Color(0.07, 0.06, 0.09, 0.9), false, 1.5)
+		draw_line(Vector2(x, y - 7.0), Vector2(x, y - 12.0), Color(0.45, 0.4, 0.5, 0.8), 2.0)
+		if on:
+			draw_circle(Vector2(x, y), 11.0 + 4.0 * pulse, Color(1.0, 0.75, 0.3, 0.1 + 0.1 * pulse))
+
+
 ## Özet satırları (ölüm ve zafer ekranı ortak). `t`: satırlar sırayla belirir.
 func _draw_summary_rows(w: float, y0: float, t: float, show_reached: bool) -> void:
 	if summary.is_empty():
@@ -334,7 +358,7 @@ func _draw_summary_rows(w: float, y0: float, t: float, show_reached: bool) -> vo
 	rows.append([["ÖLDÜRÜLEN ", GameFont.WHITE], [str(int(summary.get("kills", 0))), GameFont.YELLOW]])
 	rows.append([["EN İYİ KOMBO ", GameFont.WHITE], [str(int(summary.get("best_combo", 0))), GameFont.YELLOW]])
 	if victory and shards >= 0:
-		rows.append([["YILDIZ KIRINTISI ", GameFont.WHITE], ["%d/17" % shards, GameFont.YELLOW]])
+		rows.append([["YILDIZ KIRINTISI ", GameFont.WHITE], ["%d/%d" % [shards, NpcTalk.SHARD_TOTAL], GameFont.YELLOW]])
 	rows.append([["SÜRE ", GameFont.WHITE], [format_time(float(summary.get("time", 0.0))), GameFont.YELLOW]])
 	var panel_k := clampf((t + 0.2) / 0.3, 0.0, 1.0)
 	Art.draw_nine(self, "ui_summary_panel", Rect2(w * 0.5 - 270.0, y0 - 38.0, 540.0, 46.0 * float(rows.size()) + 30.0), 0.0, Color(1.0, 1.0, 1.0, panel_k))

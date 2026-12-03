@@ -37,9 +37,9 @@ static func tint(id: String) -> Color:
 	return (NPCS.get(id, {}) as Dictionary).get("tint", Color(0.6, 0.7, 1.0))
 
 
-## Perde (0-4): kat 1-4, 5-8, 9-12, 13-16, 17-18.
+## Perde (0-4), güç aşamasına göre (FloorPlan.tier_of): kat 1-4, 5-6, 7-8, 9-10, 11-12.
 static func act_of(floor_no: int) -> int:
-	return clampi((maxi(floor_no, 1) - 1) / 4, 0, 4)
+	return clampi((FloorPlan.tier_of(floor_no) - 1) / 4, 0, 4)
 
 
 ## Bu katın ara odasındaki karakter.
@@ -64,30 +64,24 @@ static func dialogue(id: String, floor_no: int = 1) -> Dictionary:
 
 ## Katın ana hikâye anlatımı (ilk konuşmada tam anlatılır; sonra sorulabilecek konulara geçilir).
 const MIRA_BEATS := {
-	1: ["Bir ışık daha. Aylardır kimse bu kadar yukarı çıkamadı.", "Ben Mira, bu kulenin fener bekçisiyim. Kulenin on sekiz katı, on sekiz feneri var. Hepsi yanıkken gökyüzü ayakta durur.", "Sorun şu: fenerler sönüyor. Sönen her fenerde bir burç yozlaşıp düşmana dönüşüyor. Sen en tepeye çıkıp hepsini yeniden yakacaksın.", "Bir şey daha: Umbra. Senin gölgen. Her katın sonunda karşına çıkar. Onu yenebilirsin ama yok edemezsin.", "Hiçbir şey hatırlamıyorsun, değil mi? Merak etme. Kule hatırlatır."],
-	2: ["Gölgeyi yendin ama yok etmedin. Gölgeler yok olmaz, sadece geri çekilir.", "Fark ettin mi? Seçmediğin eşya ona gidiyor. Kule bunu böyle istiyor, ben değil."],
+	1: ["Bir ışık daha. Aylardır kimse bu kadar yukarı çıkamadı.", "Ben Mira, bu kulenin fener bekçisiyim. Kulenin on iki katı, on iki feneri var. Hepsi yanıkken gökyüzü ayakta durur.", "Sorun şu: fenerler sönüyor. Sönen her fenerde bir burç yozlaşıp düşmana dönüşüyor. Sen en tepeye çıkıp hepsini yeniden yakacaksın.", "Bir şey daha: Umbra. Senin gölgen. Her katın sonunda karşına çıkar. Onu yenebilirsin ama yok edemezsin.", "Hiçbir şey hatırlamıyorsun, değil mi? Merak etme. Kule hatırlatır."],
+	2: ["Gölgeyi yendin ama yok etmedin. Gölgeler yok olmaz, sadece geri çekilir.", "Fark ettin mi? Seçmediğin eşya ona gidiyor. Kule bunu böyle istiyor, ben değil.", "Gölgenin ardında bir fener duruyor. Dokun ona; her fenerde biraz daha hatırlarsın."],
 	3: ["Her fener bir burcu ayakta tutar. Boğa, Yay, Akrep. Fenerler sönünce burçlar yozlaşıp kuleyi dolaşır.", "Düşman sandığın şeyler aslında bekçiydi. Işık gidince akılları da gitti."],
-	4: ["Koç ve Yengeç bu katta uyandı. İkisi eskiden kapıları korurdu.", "Ben de bir zamanlar fenerleri yakanlardandım. İlk çıkışında sen de bizdendin, Sidera."],
-	5: ["Aynalar katına geldin. Burada herkes kendini arar.", "Kırık Ayna'yı görürsen dinle. Umbra'nın sesini taşır. Yalan söylemez, ama her şeyi de söylemez."],
-	6: ["Aynalarda kendini değil, bıraktıklarını görürsün. İlk çıkışında kılıcını burada bıraktın.", "Hatırlamıyorsun. Ama kılıcın seni hatırlıyor."],
-	7: ["İkizler ve Aslan bu katta uyanıyor. İkizler hep birlikte doğdu; biri ölünce öbürü deliriyor.", "Aslan ise kükreyince herkesi coşturur. Önce onu sustur."],
-	8: ["Dördüncü fener yarı kırık. Gölge bu katın sonunda sana ilk kez konuşacak.", "Kulak ver, kaçma. Kaçtıkça yankısı büyür."],
-	9: ["Terazi katı. Burada her şeyin bir bedeli var; altının da, sözün de, pişmanlığın da.", "Terazi ve Kova yozlaştı. Mermiler dengesini yitirdi. Parry'le, dengeyi sen geri ver."],
-	10: ["Terazi Yaşlısı aldığınla bıraktığını tartar. İkisinin farkı sensin, der.", "Bence haklı. Aldıklarına bak, ama bıraktıklarını da say."],
-	11: ["Umbra'nın kullandığı eşyaları fark ettin mi? Hepsi senin vazgeçtiklerin.", "O seni yenmek için değil, geri alınmak için savaşıyor. Bu fark sandığından önemli."],
-	12: ["Üçüncü perde bitiyor. Aşağıda bırakılanlar çoğaldı; Umbra hiç olmadığı kadar güçlü.", "Ama sen de güçlendin. Terazi bunu da tartar."],
-	13: ["Su katı. Geçmiş burada akar; tutmaya çalışma, boğulursun.", "Su Taşıyıcı sana bir şey gösterecek. Hazır ol, acıtır."],
-	14: ["Bugün Su Taşıyıcı kovasında bir el gösterecek. Küçük bir el.", "O, ilk bıraktığın şey. Sana söylemedim çünkü kendin bulmalıydın."],
-	15: ["Şimdi hatırlıyorsun, gözlerin durulmuş.", "Bu kuleye geri dönme isteğini bırakmak için çıktın. O istek Umbra'nın çekirdeği oldu."],
-	16: ["Bir kat kaldı sayılır, sonra tutulma.", "Arkana bakma. Ama bil ki arkanda kimse yok değil; ben hep buradayım."],
-	17: ["Tutulma başladı. Fenerlerin hepsi titriyor.", "Bu katta kendi gölgenle yüzleşeceksin. Yenmek mi, kabul etmek mi, bırakmak mı? Karar senin."],
-	18: ["Son fener. Buraya kadar geldin, Sidera.", "Hangi yolu seçersen seç, bir bedeli var. Ben hep burada olacağım. Şimdi git, ışığı yak."],
+	4: ["Koç ve Yengeç bu katta uyandı. İkisi eskiden kapıları korurdu.", "Ben de bir zamanlar fenerleri yakanlardandım. İlk çıkışında sen de bizdendin, Sidera.", "Dördüncü fener yandığında kule bir an sustu. Hissettin mi?"],
+	5: ["Aynalar katına geldin. Burada herkes kendini arar.", "Kırık Ayna'yı görürsen dinle. Umbra'nın sesini taşır. Yalan söylemez, ama her şeyi de söylemez.", "Aynalarda kendini değil, bıraktıklarını görürsün."],
+	6: ["İlk çıkışında kılıcını burada bıraktın. Hatırlamıyorsun. Ama kılıcın seni hatırlıyor.", "Altıncı fener yarı yolda. Buradan sonrası geri dönülmez; Umbra da bunu biliyor."],
+	7: ["İkizler ve Aslan bu katta uyanıyor. İkizler hep birlikte doğdu; biri ölünce öbürü deliriyor.", "Aslan kükreyince herkesi coşturur. Önce onu sustur.", "Umbra'nın kullandığı eşyaları fark ettin mi? Hepsi senin vazgeçtiklerin. O seni yenmek için değil, geri alınmak için savaşıyor."],
+	8: ["Terazi katı. Burada her şeyin bir bedeli var; altının da, sözün de, pişmanlığın da.", "Terazi Yaşlısı aldığınla bıraktığını tartar. İkisinin farkı sensin, der. Bence haklı.", "Yarısını geçtik, Sidera. Sekiz fener yanık. Duyuyor musun? Kule ısınıyor."],
+	9: ["Su katı. Geçmiş burada akar; tutmaya çalışma, boğulursun.", "Su Taşıyıcı sana bir şey gösterecek. Hazır ol, acıtır."],
+	10: ["Bugün Su Taşıyıcı kovasında bir el gösterecek. Küçük bir el. O, ilk bıraktığın şey. Sana söylemedim çünkü kendin bulmalıydın.", "Bu kuleye geri dönme isteğini bırakmak için çıktın. O istek Umbra'nın çekirdeği oldu.", "Şimdi hatırlıyorsun. Gözlerin durulmuş."],
+	11: ["Tutulma başladı. Fenerlerin hepsi titriyor. On biri yandı.", "On ikinci fener kulenin içinde değil. Seni bekliyor. Arkana bakma; ama bil ki arkanda kimse yok değil.", "Bu katta kendi gölgenle yüzleşeceksin. Yenmek mi, kabul etmek mi, bırakmak mı? Karar senin."],
+	12: ["Son kat. Buraya kadar geldin, Sidera.", "Umbra'yı yendiğinde... yukarı çık. Orada olacağım. Söz.", "Şimdi git. Işığı yak."],
 }
 
 ## Sorulabilen konular: [soru, [perde 0..4 cevapları]]
 const MIRA_TOPICS := {
 	"kule": ["Kule hakkında anlat.", [
-		"Sidera Kulesi göğe uzanır. On sekiz katın her biri bir fener taşır.",
+		"Sidera Kulesi göğe uzanır. On iki katın her biri bir fener taşır.",
 		"Aynalar katları kuleye sonradan eklendi. Yansımalar kuleyi derinleştirir.",
 		"Terazi katı kulenin ortasıdır. Her ağırlık buradan dağılır.",
 		"Su kulenin temelinden yükselir; yukarı çıktıkça katlar suya batar.",
@@ -128,7 +122,7 @@ const MIRA_TOPICS2 := {
 	]],
 }
 
-## Gölge yenilince söylediği sözler (kat 1-17).
+## Gölge yenilince söylediği sözler (kat 1-11).
 const UMBRA_AFTER := {
 	1: ["Yenildim. Şimdilik.", "Seçmediğin her eşya bende kalacak. Bunu hatırla."],
 	2: ["Yine mi? Her katta biraz daha tanıyorsun beni.", "Neden bu kadar acele ediyorsun? Kule bekler."],
@@ -136,26 +130,20 @@ const UMBRA_AFTER := {
 	4: ["Koç ve Yengeç sana engel olmadı. Ben de olmam.", "Seni durdurmaya çalışmıyorum, görülmeye çalışıyorum."],
 	5: ["Aynalar katı. Kırık Ayna benim sesim, duydun mu?", "Ona kulak ver. Yalan söylemez."],
 	6: ["Kılıcı hatırlıyor musun? Hâlâ bende.", "İstesen geri veririm. Ama sen almazsın."],
-	7: ["İkizler birbirini kaybetti. Biz de kaybedecek miyiz?", "Sadece bunu sormak istedim."],
-	8: ["Beni de götür.", "Hep bunu söylüyorum, değil mi? Ama bu sefer kulak ver."],
-	9: ["Terazi katı. Burada her şey tartılır, ben ve sen dahil.", "Hangimizin ağır olduğunu merak ediyorum."],
-	10: ["Senin bıraktığın eşyalarla savaşıyorum. Çok güzel çalışıyorlar.", "Teşekkür ederim, aslında."],
-	11: ["Beni yenmeye çalışıyorsun, anlıyorum. Ben seni yenmeye çalışmıyorum.", "Dönmeni istiyorum, hepsi bu."],
-	12: ["Üçüncü perde bitti. Ben güçlendim, sen güçlendin.", "İkimiz aynı hızla büyüyoruz. Bu tesadüf mü?"],
-	13: ["Su katı. Su her şeyi taşır, seni de beni de.", "Kovadaki küçük eli gördün mü?"],
-	14: ["O el senin. Geri dönme isteğin.", "Ben o isteğin gölgesiyim. Artık biliyorsun."],
-	15: ["Biliyorsun artık. Sana kızgın değilim, hiç olmadım.", "Sadece unutulmak istemedim."],
-	16: ["Bir kat kaldı sayılır. Korkuyor musun?", "Ben korkuyorum. Sen ışıksın, ben gölge; ışık gidince gölge de gider."],
-	17: ["Son kapının önündeyiz.", "Hangi yolu seçeceksin? Ben seçemem. Seçim sende."],
+	7: ["İkizler birbirini kaybetti. Biz de kaybedecek miyiz?", "Beni de götür. Hep bunu söylüyorum, değil mi? Bu sefer kulak ver."],
+	8: ["Terazi katı. Burada her şey tartılır, ben ve sen dahil.", "Senin bıraktığın eşyalarla savaşıyorum. Çok güzel çalışıyorlar. Teşekkür ederim, aslında."],
+	9: ["Su katı. Su her şeyi taşır, seni de beni de.", "Kovadaki küçük eli gördün mü?"],
+	10: ["O el senin. Geri dönme isteğin. Ben o isteğin gölgesiyim.", "Sana kızgın değilim, hiç olmadım. Sadece unutulmak istemedim."],
+	11: ["Son kapının önündeyiz. Korkuyor musun? Ben korkuyorum.", "Sen ışıksın, ben gölge; ışık gidince gölge de gider. Hangi yolu seçeceksin? Seçim sende."],
 }
 
-## Tüm yıldız kırıntıları: kat 1'de bulmaca yok, bu yüzden 17.
-const SHARD_TOTAL := 17
+## Tüm yıldız kırıntıları: bulmacalı katlar 2-12 (kat 1 öğretici), katta bir kırıntı.
+const SHARD_TOTAL := 11
 
 
-## Gölge'nin yenildikten sonraki konuşması (kat 1-17).
+## Gölge'nin yenildikten sonraki konuşması (kat 1-11).
 static func umbra_after(floor_no: int) -> Dictionary:
-	var lines: Array = UMBRA_AFTER.get(clampi(floor_no, 1, 17), ["..."])
+	var lines: Array = UMBRA_AFTER.get(clampi(floor_no, 1, 11), ["..."])
 	return Dialogue.linear("Umbra", lines, "umbra_talk_%d" % floor_no)
 
 
@@ -187,7 +175,7 @@ static func _mira(floor_no: int) -> Dictionary:
 	var beat_key := "mira_beat_%d" % floor_no
 	var nodes := {}
 	var start := "hub"
-	var beat: Array = MIRA_BEATS.get(clampi(floor_no, 1, 18), ["..."])
+	var beat: Array = MIRA_BEATS.get(clampi(floor_no, 1, FloorPlan.FLOOR_COUNT), ["..."])
 	if not Story.has(beat_key):
 		start = "b0"
 		for i in beat.size():
@@ -270,15 +258,21 @@ const POCKET := {
 }
 
 
+## Lobi karakterlerinin konuşmaları (POCKET) 18 basamaklı yazıldı: kat -> hangi basamağın konuşması okunur.
+## (5-6 aynalar, 7-8 terazi, 9-10 su: kat 10'da kovadaki el, Mira'yla aynı kat; 11-12 Umbra.)
+const POCKET_KEY: Array[int] = [1, 2, 3, 4, 5, 6, 9, 10, 13, 14, 17, 18]
+
+
 static func _pocket(id: String, floor_no: int) -> Dictionary:
 	var by_floor: Dictionary = POCKET[id]
-	var f := floor_no
+	var key_floor := POCKET_KEY[clampi(floor_no, 1, POCKET_KEY.size()) - 1]
+	var f := key_floor
 	if not by_floor.has(f):
 		var keys: Array = by_floor.keys()
 		keys.sort()
 		f = keys[0]
 		for k in keys:
-			if int(k) <= floor_no:
+			if int(k) <= key_floor:
 				f = k
 	var spec: Dictionary = by_floor[f]
 	var lines: Array = spec["lines"]

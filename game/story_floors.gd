@@ -11,36 +11,28 @@ const PUZZLES := {
 	4: {3: "rhythm"},
 	5: {2: "simon", 4: "parkur"},
 	6: {3: "sum"},
-	7: {},
+	7: {2: "lights"},
 	8: {2: "parry", 4: "simon"},
 	9: {3: "balance"},
 	10: {3: "rhythm"},
 	11: {2: "lights"},
-	12: {1: "simon", 3: "parkur"},
-	13: {4: "balance"},
-	14: {2: "sum"},
-	15: {2: "lights", 4: "simon"},
-	16: {3: "mix"},
-	17: {2: "parkur"},
-	18: {},
+	12: {3: "mix"},
 }
 
 ## Savaş odalarındaki ETİKETSİZ kapılar: kat -> {oda sırası: tür}. "key" = anahtar parkuru (anahtar alınmadan odanın kapısı açılmaz),
 ## "treasure" = hazine odası. Kapı oda temizlenince kullanılabilir.
 const SECRETS := {
 	2: {1: "treasure"},
+	3: {1: "talk:kedi"},
 	4: {2: "key"},
+	5: {3: "key"},
 	6: {1: "treasure"},
 	7: {3: "key"},
+	8: {1: "key", 3: "talk:fare"},
 	9: {1: "key"},
 	10: {2: "treasure"},
+	11: {1: "key", 3: "talk:memur"},
 	12: {4: "treasure"},
-	14: {3: "key"},
-	16: {1: "key"},
-	17: {4: "treasure"},
-	3: {1: "talk:kedi"},
-	8: {3: "talk:fare"},
-	11: {3: "talk:memur"},
 }
 
 ## Bu katların lobisine "çukurdan düşüp" gelinir: yumuşak bir slime'ın üstüne inersin.
@@ -61,25 +53,24 @@ static func secret_kind(floor_no: int, slot: int) -> String:
 	return str(d.get(slot, ""))
 
 
-## OLAY ÇİZELGESİ: her olay hikâyede BİR KEZ olur. Kat 4'ün sonunda su baskını -> kat 5'in lobisinde slime; kat 9 lobisinde yazı-tura; kat 13 lobisinde anket.
+## OLAY ÇİZELGESİ: her olay hikâyede BİR KEZ olur. Kat 4'ün sonunda su baskını -> kat 5'in lobisinde slime; kat 9 lobisinde yazı-tura; kat 10 lobisinde anket.
 ## Bu katların Gölge odasında ödül seçilince su yükselmeye başlar; geçit tepeye taşınır. (Sonraki kat = slime katı.)
 const FLOOD_FLOORS := [4]
 
 ## Başka kat sonu olayları (Gölge ödülü alınınca başlar): kat -> tür. "gold_rain" altın yağmuru, "rockfall" taş yağışı,
 ## "blackout" ışıkların sönmesi. Su baskını ayrıca FLOOD_FLOORS'tadır; `end_event()` ikisini birleştirir.
-const END_EVENTS := {7: "gold_rain", 10: "rockfall", 11: "blackout", 14: "wind"}
+const END_EVENTS := {7: "gold_rain", 9: "wind", 10: "rockfall", 11: "blackout"}
 
 
 ## Lobide gerçekleşen tek seferlik olaylar: kat -> olay kimliği.
-const LOBBY_EVENTS := {3: "keman", 6: "portre", 8: "parola", 9: "yazi_tura", 12: "balik", 13: "anket", 15: "dogum", 16: "sigorta"}
+const LOBBY_EVENTS := {3: "keman", 6: "portre", 7: "balik", 8: "parola", 9: "yazi_tura", 10: "anket", 11: "dogum", 12: "sigorta"}
 ## Olayı yürüten karakter (lobide durur).
 const EVENT_NPC := {"yazi_tura": "umbra", "anket": "asansor", "dogum": "umbra", "keman": "muzisyen", "balik": "balikci", "portre": "ressam", "parola": "kapici", "sigorta": "sigortaci"}
 
 ## Kat adları (kat kartında altyazı).
 const FLOOR_TITLES := [
 	"Kulenin Dibi", "İlk Fener", "Boğa'nın Avlusu", "Kapı Bekçileri", "Aynalar Katı", "Bırakılan Kılıç",
-	"İkizler ve Aslan", "Yarım Fener", "Terazi Katı", "Tartıcı'nın Odası", "Geri Alınanlar", "Üçüncü Perde",
-	"Su Katı", "Küçük El", "Durulan Gözler", "Son Soluk", "Tutulma", "Son Fener",
+	"İkizler ve Aslan", "Terazi Katı", "Su Katı", "Küçük El", "Tutulma", "Son Fener",
 ]
 
 

@@ -18,7 +18,7 @@ extends RefCounted
 ## Gölge'nin hamleleri. NONE = hamle yok (yürür/kollar). WIND = soluklanma/öfke kükremesi (seçilmez, zorlanır).
 enum Move { NONE, KNIFE, THROW, CLIMB, MINIONS, BLINK, FAN, SLAM, RAIN, COMBO, SWARM, ORBIT, CLOAK, VOLLEY, CLONE, COUNTER, WIND }
 
-const FLOOR_COUNT := FloorPlan.FLOOR_COUNT
+const FLOOR_COUNT := FloorPlan.TIER_COUNT
 
 ## Yetenek merdiveni: dizinin i. elemanı (i + 1). katta kazanılan YENİ yetenektir. "move" hamle, "passive" pasif (biri doludur).
 const LADDER := [

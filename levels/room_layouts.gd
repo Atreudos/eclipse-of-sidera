@@ -29,8 +29,9 @@ const LAYOUTS := {
 	# Gölge ortadan sağa doğar (spawns[0]).
 	"golge": {
 		"width": 1600,
-		"platforms": [[300, 500, 220], [1080, 500, 220]],
+		"platforms": [[300, 500, 220], [980, 500, 200]],
 		"spawns": [[1100, 640]],
+		"lantern_x": 1290,
 	},
 	# Sınırsız kip arenası: çok geniş, simetrik. Zeminde ve 7 platformda doğma noktası var; dükkân ortada (shop_x), sağ uçta dalga kapısı.
 	"arena": {

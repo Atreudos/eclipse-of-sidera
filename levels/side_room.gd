@@ -5,7 +5,7 @@ extends Node2D
 
 const WIDTH := 1300.0
 const KEY_WIDTH := 2300.0
-## ZİRVE (son kat sonrası anı koridoru): Mira, Küçük El, Umbra ve sondaki KAPI.
+## ZİRVE (son kat sonrası anı koridoru): Mira, Küçük El, Umbra ve sondaki SON FENER.
 const FINALE_WIDTH := 3500.0
 const FINALE_XS := [760.0, 1560.0, 2360.0]
 const FINALE_DOOR_X := 3200.0
@@ -26,9 +26,9 @@ var width := WIDTH
 var key_taken := false
 var key_item: KeyPickup = null
 var chests: Array[Chest] = []
-## "finale": konuşma durakları ve sondaki kapı.
+## "finale": konuşma durakları ve sondaki son fener.
 var stations: Array[Npc] = []
-var exit_door: SideDoor = null
+var final_lantern: LanternStand = null
 
 
 ## `x_left`: odanın sol kenarı (dünya). `rng`: sandık türleri için.
@@ -70,7 +70,7 @@ func build(x_left: float, floor_n: int, npc_id: String, rng: RandomNumberGenerat
 			_build_treasure(rng)
 
 
-## ZİRVE: yürünen anı koridoru. Üç durak (Mira, Küçük El, Umbra) ve sondaki KAPI.
+## ZİRVE: yürünen anı koridoru. Üç durak (Mira, Küçük El, Umbra) ve sondaki SON FENER (12.).
 func _build_finale() -> void:
 	for i in FINALE_XS.size():
 		var id: String = Finale.IDS[i]
@@ -82,12 +82,14 @@ func _build_finale() -> void:
 		st.position = Vector2(FINALE_XS[i], RoomLayouts.FLOOR_Y)
 		add_child(st)
 		stations.append(st)
-	exit_door = SideDoor.new()
-	exit_door.name = "FinaleDoor"
-	exit_door.label = "KAPI"
-	exit_door.accent = Color(1.0, 0.9, 0.55)
-	exit_door.position = Vector2(FINALE_DOOR_X, RoomLayouts.FLOOR_Y)
-	add_child(exit_door)
+	final_lantern = LanternStand.new()
+	final_lantern.name = "FinalLantern"
+	final_lantern.number = FloorPlan.FLOOR_COUNT
+	final_lantern.caption = "SON FENER"
+	final_lantern.accent = Color(1.0, 0.9, 0.55)
+	final_lantern.position = Vector2(FINALE_DOOR_X, RoomLayouts.FLOOR_Y)
+	add_child(final_lantern)
+	final_lantern.make_ready()
 
 
 ## Anahtar parkuru: basamaklar, fırlatıcı, sonda anahtar. Düşersen zemine inersin (ölüm yok), tekrar denersin.
@@ -138,7 +140,7 @@ func _build_treasure(rng: RandomNumberGenerator) -> void:
 		var c := Chest.new()
 		c.name = "Chest_sec%d" % i
 		c.kind = kinds[i]
-		c.floor_no = floor_no
+		c.floor_no = FloorPlan.tier_of(floor_no)
 		c.chest_id = "sec_f%d_%d_%d" % [floor_no, int(rng.randi() % 100000), i]
 		c.seed_value = rng.randi() % 1000000 + 1
 		c.position = Vector2(500.0 + 320.0 * float(i), RoomLayouts.FLOOR_Y)

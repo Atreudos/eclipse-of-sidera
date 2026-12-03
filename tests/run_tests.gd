@@ -187,6 +187,7 @@ func _run_all() -> void:
 		"umbra_kacis": _test_umbra_escape,
 		"son_kapanis": _test_epilogue,
 		"zirve": _test_zirve,
+		"fener": _test_fener,
 		"silah_nisangah": _test_auto_aim,
 		"silah_kayit": _test_weapon_save,
 		"silah_envanter": _test_inventory_weapons,
@@ -1410,7 +1411,7 @@ func _test_endless_math() -> void:
 	check(EndlessRun.scorpius_count(3, 8) == 0 and EndlessRun.scorpius_count(4, 6) == 1, "Scorpius 4. dalgada başlar")
 	check(EndlessRun.scorpius_count(100, 50) == 20 and EndlessRun.scorpius_count(100, 50) <= 50 * 2 / 5, "Scorpius en çok %40")
 	check(EndlessRun.is_shop_wave(5) and EndlessRun.is_shop_wave(100) and not EndlessRun.is_shop_wave(6) and not EndlessRun.is_shop_wave(26), "dükkân dalgaları 5/10/25/50/75/100")
-	check(EndlessRun.shop_floor(1) == 1 and EndlessRun.shop_floor(100) == FloorPlan.FLOOR_COUNT and EndlessRun.shop_floor(5) <= EndlessRun.shop_floor(10), "dükkân kat eşlemesi 1..18, azalmaz")
+	check(EndlessRun.shop_floor(1) == 1 and EndlessRun.shop_floor(100) == FloorPlan.TIER_COUNT and EndlessRun.shop_floor(5) <= EndlessRun.shop_floor(10), "dükkân kat eşlemesi 1..18, azalmaz")
 	var all_ok := true
 	for w in [1, 2, 4, 5, 10, 25, 50, 100, 250]:
 		var r := RandomNumberGenerator.new()
@@ -5692,8 +5693,8 @@ func _test_menu_pause() -> void:
 # ------------------------------------------------------------------ katlar, dükkân, Gölge odası
 
 func _test_floor_plan() -> void:
-	print("\nKat planı: 18 kat x 6 oda (lobi, 4 savaş, Gölge), tur ilerlemesi, temalar")
-	check(FloorPlan.ROOMS_PER_FLOOR == 6 and FloorPlan.FLOOR_COUNT == 18 and FloorPlan.COMBAT_ROOMS == 4, "kat başına 6 oda (4 savaş), toplam 18 kat")
+	print("\nKat planı: 12 kat x 6 oda (lobi, 4 savaş, Gölge), tur ilerlemesi, temalar")
+	check(FloorPlan.ROOMS_PER_FLOOR == 6 and FloorPlan.FLOOR_COUNT == 12 and FloorPlan.COMBAT_ROOMS == 4, "kat başına 6 oda (4 savaş), toplam 12 kat")
 	var lobbies := 0
 	var combats := 0
 	var bosses := 0
@@ -5716,7 +5717,7 @@ func _test_floor_plan() -> void:
 			shape_ok = false
 		if bool(loc["last"]) != (i % 6 == 5):
 			shape_ok = false
-	check(lobbies == 18 and combats == 72 and bosses == 18, "18 lobi, 72 savaş, 18 Gölge odası (%d/%d/%d)" % [lobbies, combats, bosses])
+	check(lobbies == 12 and combats == 48 and bosses == 12, "12 lobi, 48 savaş, 12 Gölge odası (%d/%d/%d)" % [lobbies, combats, bosses])
 	check(monotonic, "tur ilerlemesi hiç geri gitmiyor")
 	check(shape_ok, "kat / sıra / numara / ilk oda / son oda tutarlı")
 	var l0 := FloorPlan.locate(0)
@@ -5728,11 +5729,17 @@ func _test_floor_plan() -> void:
 	check(int(l5["kind"]) == FloorPlan.Kind.BOSS and int(l5["number"]) == 6 and bool(l5["last"]) and int(l5["progress"]) == 4, "oda 5: Gölge odası, son oda")
 	var l6 := FloorPlan.locate(6)
 	check(int(l6["floor"]) == 2 and int(l6["kind"]) == FloorPlan.Kind.LOBBY and int(l6["progress"]) == 4, "oda 6: kat 2 lobisi, ilerleme sürüyor")
-	var l107 := FloorPlan.locate(107)
-	check(int(l107["floor"]) == 18 and int(l107["kind"]) == FloorPlan.Kind.BOSS and int(l107["progress"]) == 72, "son oda: kat 18 Gölge'si, tur 72")
-	check(FloorPlan.index_of(3, 2) == 14 and FloorPlan.first_index_of(18) == 102 and FloorPlan.index_of(1, 99) == 5 and FloorPlan.index_of(1, -4) == 0, "oda numarası <-> kat/sıra (kırpılır)")
-	check(FloorPlan.is_final_floor(18) and not FloorPlan.is_final_floor(17), "son kat 18")
-	check(FloorPlan.theme_of(1) == "kat1" and FloorPlan.theme_of(4) == "kat1" and FloorPlan.theme_of(5) == "kat2" and FloorPlan.theme_of(13) == "kat4" and FloorPlan.theme_of(17) == "kat5" and FloorPlan.theme_of(18) == "kat5", "tema her 4 katta bir değişir, son iki kat tutulma")
+	var l107 := FloorPlan.locate(71)
+	check(int(l107["floor"]) == 12 and int(l107["kind"]) == FloorPlan.Kind.BOSS and int(l107["progress"]) == 72 and int(l107["tier"]) == 18, "son oda: kat 12 Gölge'si, aşama 18, tur 72")
+	check(FloorPlan.index_of(3, 2) == 14 and FloorPlan.first_index_of(12) == 66 and FloorPlan.index_of(1, 99) == 5 and FloorPlan.index_of(1, -4) == 0, "oda numarası <-> kat/sıra (kırpılır)")
+	check(FloorPlan.is_final_floor(12) and not FloorPlan.is_final_floor(11), "son kat 12")
+	check(FloorPlan.tier_of(1) == 1 and FloorPlan.tier_of(4) == 4 and FloorPlan.tier_of(12) == 18 and FloorPlan.TIERS.size() == FloorPlan.FLOOR_COUNT, "kat -> güç aşaması: ilk dört birebir, 12. kat 18")
+	var tier_up := true
+	for tf in range(2, FloorPlan.FLOOR_COUNT + 1):
+		if FloorPlan.tier_of(tf) <= FloorPlan.tier_of(tf - 1):
+			tier_up = false
+	check(tier_up, "aşama her katta artar")
+	check(FloorPlan.theme_of(1) == "kat1" and FloorPlan.theme_of(3) == "kat1" and FloorPlan.theme_of(4) == "kat2" and FloorPlan.theme_of(7) == "kat3" and FloorPlan.theme_of(10) == "kat4" and FloorPlan.theme_of(11) == "kat4" and FloorPlan.theme_of(12) == "kat5", "tema üçer katta bir değişir, son kat tutulma")
 	var old := FloorPlan.locate(7, false)
 	check(int(old["floor"]) == 1 and int(old["slot"]) == 7 and int(old["kind"]) == FloorPlan.Kind.COMBAT and int(old["number"]) == 8 and int(old["progress"]) == 7 and not bool(old["last"]), "katsız kip: tek sonsuz şerit, ilerleme = oda no")
 	check(FloorPlan.room_label(l0) == "LOBİ" and FloorPlan.room_label(l5) == "GÖLGE" and FloorPlan.room_label(FloorPlan.locate(3)) == "ODA 4", "oda adları")
@@ -6667,9 +6674,9 @@ func _test_final_floor() -> void:
 	var run := _start_run(555, true)
 	var p := run.player
 	await _frames(5)
-	# 18. katın lobisine ışınla
-	run.current = FloorPlan.index_of(17, 5)
-	check(run.dev_next_floor() and run.current_floor() == 18 and run.current == FloorPlan.index_of(18, 0), "kat 18'e geçildi")
+	# Son katın lobisine ışınla
+	run.current = FloorPlan.index_of(FloorPlan.FLOOR_COUNT - 1, 5)
+	check(run.dev_next_floor() and run.current_floor() == FloorPlan.FLOOR_COUNT and run.current == FloorPlan.index_of(FloorPlan.FLOOR_COUNT, 0), "son kata geçildi")
 	check(not run.dev_next_floor() and not run.descend(), "son katın ötesi yok")
 	var wins := []
 	run.run_won.connect(func() -> void: wins.append(true))
@@ -6681,9 +6688,9 @@ func _test_final_floor() -> void:
 			await _wait_until(func() -> bool: return room.alive_count() > 0 or room.pending_count() > 0, 300)
 			run.skip_room()
 			await _frames(3)
-		check(await _walk_to_next_room(run), "kat 18: %d. odadan geçildi" % (k + 1))
+		check(await _walk_to_next_room(run), "son kat: %d. odadan geçildi" % (k + 1))
 	var boss_room := run.current_room()
-	check(boss_room.kind == FloorPlan.Kind.BOSS and FloorPlan.is_final_floor(boss_room.floor_no), "kat 18'in Gölge odası")
+	check(boss_room.kind == FloorPlan.Kind.BOSS and FloorPlan.is_final_floor(boss_room.floor_no), "son katın Gölge odası")
 	check(boss_room.floor_exit == null and boss_room.door.permanent, "son katta geçit yok, kapı mühürlü")
 	await _wait_until(func() -> bool: return boss_room.alive_count() > 0, 360)
 	var kills_before := int(run.stats["kills"])
@@ -6692,11 +6699,11 @@ func _test_final_floor() -> void:
 	check(run.won and wins.size() == 1, "son Gölge yenildi: zafer (run_won bir kez)")
 	check(not run.victory_shown, "zafer ekranı hemen değil, kısa bir gecikmeyle")
 	check(int(slot.records["wins"]) == 1 and int(slot.records["runs"]) == 1 and int(slot.records["deaths"]) == 0, "rekorlar: 1 zafer, 1 koşu, 0 ölüm (%s)" % str(slot.records))
-	check(int(slot.records["best_floor"]) == 18 and int(slot.records["best_room"]) == 6, "en iyi: KAT 18 ODA 6")
+	check(int(slot.records["best_floor"]) == FloorPlan.FLOOR_COUNT and int(slot.records["best_room"]) == 6, "en iyi: son kat ODA 6")
 	check(slot.run_of(GameMode.Kind.NORMAL).is_empty(), "yarım koşu silindi")
 	var shown := await _wait_until(func() -> bool: return run.victory_shown, int(RunController.VICTORY_DELAY * 60.0) + 60)
 	check(shown and run.hud.overlay.victory and p.input_locked, "zafer ekranı açıldı, oyuncu kilitli")
-	check(int(run.hud.overlay.summary.get("floor", 0)) == 18 and int(run.hud.overlay.summary.get("kills", 0)) >= kills_before, "özet 18. katı gösteriyor")
+	check(int(run.hud.overlay.summary.get("floor", 0)) == FloorPlan.FLOOR_COUNT and int(run.hud.overlay.summary.get("kills", 0)) >= kills_before, "özet 18. katı gösteriyor")
 	await _frames(30)
 	check(int(slot.records["wins"]) == 1, "zafer iki kez sayılmadı")
 	# R ile yeniden başlamak (terk) zaferi bozmaz: koşu zaten bitmişti, tekrar sayılmaz
@@ -7395,7 +7402,7 @@ func _observe_umbra_move(u: Umbra, m: int, max_frames: int = 900) -> Dictionary:
 func _test_umbra_kit() -> void:
 	await _new_world("Gölge: yetenek merdiveni ve kat ölçeklemesi (UmbraKit)")
 	var n: int = UmbraKit.LADDER.size()
-	check(n == 18 and n == FloorPlan.FLOOR_COUNT, "merdiven 18 katlık, kat sayısıyla aynı (%d)" % n)
+	check(n == 18 and n == FloorPlan.TIER_COUNT, "merdiven 18 basamaklı, aşama sayısıyla aynı (%d)" % n)
 	var names := {}
 	var ids := {}
 	var shape_ok := true
@@ -8650,7 +8657,7 @@ func _test_zodiac_roster() -> void:
 		if w.size() != 9 or gems % 2 != 0:
 			gem_ok = false
 	check(gem_ok, "Gemini her zaman çift (2 yuva) ve dalga boyutu değişmez")
-	check(EndlessRun.roster_floor(1) == 1 and EndlessRun.roster_floor(9) == 4 and EndlessRun.roster_floor(100) == FloorPlan.FLOOR_COUNT, "sınırsız kipte dalga -> kadro katı")
+	check(EndlessRun.roster_floor(1) == 1 and EndlessRun.roster_floor(9) == 4 and EndlessRun.roster_floor(100) == FloorPlan.TIER_COUNT, "sınırsız kipte dalga -> kadro katı")
 	var r1 := RandomNumberGenerator.new()
 	r1.seed = 12
 	var r2 := RandomNumberGenerator.new()
@@ -8946,7 +8953,7 @@ func _test_story_text() -> void:
 	var saved_slot: Variant = GameState.slot
 	GameState.slot = null
 	var firsts := {}
-	for f in range(1, 19):
+	for f in range(1, FloorPlan.FLOOR_COUNT + 1):
 		check(NpcTalk.MIRA_BEATS.has(f), "kat %d: Mira'nın anlatımı var" % f)
 		var d := NpcTalk.dialogue("mira", f)
 		check(Dialogue.problems(d).is_empty(), "kat %d: Mira konuşması geçerli" % f)
@@ -8954,7 +8961,7 @@ func _test_story_text() -> void:
 		var pid := NpcTalk.pocket_npc(f)
 		check(Dialogue.problems(NpcTalk.dialogue(pid, f)).is_empty(), "kat %d: %s konuşması geçerli" % [f, pid])
 		check(NpcTalk.NPCS.has(pid), "kat %d: ara oda karakteri tanımlı" % f)
-	check(firsts.size() == 18, "18 katın Mira anlatımı birbirinden farklı")
+	check(firsts.size() == FloorPlan.FLOOR_COUNT, "12 katın Mira anlatımı birbirinden farklı")
 	var a0: String = NpcTalk.dialogue("mira", 1)["nodes"]["t_umbra"]["text"]
 	var a4: String = NpcTalk.dialogue("mira", 18)["nodes"]["t_umbra"]["text"]
 	check(a0 != a4, "konu cevapları perdeye göre değişir")
@@ -9208,7 +9215,7 @@ func _test_puzzles() -> void:
 	var kr := Room.new()
 	check(not kr.key_needed and not kr.key_taken, "oda: varsayılan anahtar gerekmez")
 	kr.free()
-	check(StoryFloors.FLOOD_FLOORS == [4] and StoryFloors.SLIME_FLOORS == [5] and StoryFloors.lobby_event(9) == "yazi_tura" and StoryFloors.lobby_event(13) == "anket", "olay çizelgesi: her olay bir kez; su baskınını slime izler")
+	check(StoryFloors.FLOOD_FLOORS == [4] and StoryFloors.SLIME_FLOORS == [5] and StoryFloors.lobby_event(9) == "yazi_tura" and StoryFloors.lobby_event(10) == "anket", "olay çizelgesi: her olay bir kez; su baskınını slime izler")
 	for ev in ["yazi_tura", "anket", "dogum", "keman", "balik"]:
 		check(Dialogue.problems(StoryFloors.event_dialogue(ev)).is_empty(), "olay konuşması geçerli: " + ev)
 	for ev_floor in StoryFloors.LOBBY_EVENTS:
@@ -9429,6 +9436,67 @@ func _test_puzzles() -> void:
 	Chest.opened_ids = {}
 
 
+## Fener: her katın sonunda yakılır; ödül seçilince hazır olur, yakılınca kat geçidi açılır; sayaç 12'ye çıkar.
+func _test_fener() -> void:
+	await _new_world("Fener: kaide durumları, kapı, kat sonunda fener ve geçit")
+	var st := LanternStand.new()
+	st.number = 3
+	_world.add_child(st)
+	var lit_n := []
+	st.lit.connect(func(_s: LanternStand) -> void: lit_n.append(1))
+	check(st.state == LanternStand.State.DORMANT and not st.can_interact() and not st.ignite(), "sönük fener yakılamaz")
+	check(is_zero_approx(st.flame_level()), "sönük fenerde alev yok")
+	st.make_ready()
+	check(st.is_ready() and st.can_interact() and st.flame_level() > 0.05 and st.flame_level() < 0.3, "hazır fener köz gibi")
+	st.gate = func() -> String: return "dur"
+	var blocked_n := []
+	st.blocked.connect(func(why: String) -> void: blocked_n.append(why))
+	check(not st.ignite() and blocked_n == ["dur"] and st.is_ready(), "kapı kapalıyken yanmaz, neden bildirilir")
+	st.gate = Callable()
+	check(st.ignite() and st.state == LanternStand.State.LIGHTING, "yakınca tören başlar")
+	check(await _wait_until(func() -> bool: return lit_n.size() == 1 and st.is_lit(), 240), "tören bitince fener yanık ve `lit` bir kez gelir")
+	check(is_equal_approx(st.flame_level(), 1.0), "yanık fenerin alevi tam")
+	st.queue_free()
+	GameState.god_mode = true
+	var run := _start_run(7070, true)
+	run.story_enabled = true
+	await _frames(5)
+	check(run.lantern_mode() and run.lanterns_lit() == 0, "hikâye kipinde fener var, başta 0 yanık")
+	var room := await _run_to_boss_room(run, 2)
+	check(room.lantern != null and room.lantern.number == 2 and room.lantern.state == LanternStand.State.DORMANT, "kat 2'nin Gölge odasında sönük fener bekliyor")
+	check(run.lanterns_lit() == 1 and run.hud.overlay.lanterns == 1, "bir kat bitti: 1 fener (kat 1) sayılıyor")
+	await _wait_until(func() -> bool: return room.alive_count() >= 1, 360)
+	run.skip_room()
+	await _frames(10)
+	check(room.reward != null and room.lantern.state == LanternStand.State.DORMANT and room.hold_exit, "Gölge yenildi: fener hâlâ sönük, geçit tutuluyor")
+	await _wait_until(func() -> bool: return run.hud.dialogue_menu.is_open, 180)
+	var adv := 0
+	while run.hud.dialogue_menu.is_open and adv < 16:
+		run.hud.dialogue_menu._advance()
+		adv += 1
+		await _frames(2)
+	check(run.take_reward(0) == "", "ödül alındı")
+	await _frames(3)
+	check(room.lantern.is_ready() and room.hold_exit and not room.floor_exit.is_open(), "ödülden sonra fener hazır, geçit hâlâ kapalı")
+	check(run.dev_light_lantern(), "fener yakıldı (tören)")
+	check(await _wait_until(func() -> bool: return room.lantern.is_lit(), 240), "fener yandı")
+	await _frames(5)
+	check(not room.hold_exit and (room.floor_exit.is_open() or room.floor_exit.state == FloorExit.State.OPENING), "fener yanınca kat geçidi açılır")
+	check(run.lanterns_lit() == 2 and run.hud.overlay.lanterns == 2, "2 fener yanık")
+	GameState.god_mode = false
+	run.queue_free()
+	await _frames(2)
+	# Son katın Gölge odasında fener yok (12. fener ZİRVE'de)
+	var run2 := _start_run(7071, true)
+	run2.story_enabled = true
+	await _frames(5)
+	var fr := await _run_to_boss_room(run2, FloorPlan.FLOOR_COUNT)
+	check(fr.lantern == null, "son katta Gölge odasında fener yok")
+	run2.queue_free()
+	await _frames(2)
+	Story.reset_fallback()
+
+
 ## ZİRVE: son Gölge'den sonra oyun bitmez; anı koridoru, üç konuşma, bayrak kapısı, sona göre kapanış.
 func _test_zirve() -> void:
 	await _new_world("ZİRVE: son boss sonrası finale kapısı, konuşmalar, KAPI kilidi")
@@ -9470,16 +9538,15 @@ func _test_zirve() -> void:
 	check(inside, "ZİRVE'ye girildi")
 	await _wait_until(func() -> bool: return run._side_dir == "", 240)
 	if inside:
-		check(run.side_room.stations.size() == 3 and run.side_room.exit_door != null, "üç durak ve çıkış kapısı")
-		run._on_side_door_used(run.side_room.exit_door)
-		await _frames(3)
-		check(not run.won, "karar verilmeden KAPI açılmaz")
+		var fl: LanternStand = run.side_room.final_lantern
+		check(run.side_room.stations.size() == 3 and fl != null and fl.is_ready() and fl.number == FloorPlan.FLOOR_COUNT, "üç durak ve hazır SON FENER (12.)")
+		check(not fl.ignite() and not run.won, "karar verilmeden son fener yanmaz")
 		Story.set_flag("fin_mira", true)
-		run._on_side_door_used(run.side_room.exit_door)
-		check(not run.won, "Umbra ile konuşulmadan KAPI açılmaz")
+		check(not fl.ignite() and not run.won, "Umbra ile konuşulmadan son fener yanmaz")
 		Dialogue.apply_set("ending=yen,fin_umbra")
-		run._on_side_door_used(run.side_room.exit_door)
-		check(run.won and run.finale_done, "karar sonrası KAPI zaferi açar")
+		check(fl.ignite() and fl.state == LanternStand.State.LIGHTING, "karar sonrası son fener yanmaya başlar (tören)")
+		check(await _wait_until(func() -> bool: return run.won and run.finale_done, 240), "son fener yanınca zafer")
+		check(run.hud.overlay.lanterns == FloorPlan.FLOOR_COUNT, "12 fener de yanık")
 	GameState.god_mode = false
 	run.queue_free()
 	await _frames(2)
@@ -10205,19 +10272,19 @@ func _test_story_schedule() -> void:
 	GameState.slot = null
 	check(RoomLayouts.problems("lobi").is_empty() and int(RoomLayouts.width_of("lobi")) == 2100, "lobi 2100 genişliğinde ve kurallara uyuyor")
 	var titles := {}
-	for f in range(1, 19):
+	for f in range(1, FloorPlan.FLOOR_COUNT + 1):
 		titles[StoryFloors.floor_title(f)] = true
-	check(titles.size() == 18 and not titles.has(""), "18 katın 18 farklı adı var")
+	check(titles.size() == FloorPlan.FLOOR_COUNT and not titles.has(""), "12 katın 12 farklı adı var")
 	check(StoryFloors.FLOOD_FLOORS == [4] and StoryFloors.SLIME_FLOORS == [5], "su baskını kat 4, slime kat 5")
 	var run := _start_run(4242, true)
 	await _frames(10)
 	var checked_floors := {}
-	while run.current_floor() < 13:
+	while run.current_floor() < 10:
 		check(run.dev_next_floor(), "kat %d lobisine geçildi" % (run.current_floor() + 1))
 		await _frames(4)
 		var f := run.current_floor()
 		var lobby := run.current_room()
-		if f in [3, 5, 9, 13] and lobby != null:
+		if f in [3, 5, 9, 10] and lobby != null:
 			checked_floors[f] = true
 			var xs: Array[float] = []
 			for n in lobby.get_children():
@@ -10230,11 +10297,11 @@ func _test_story_schedule() -> void:
 			check(xs.size() < 2 or min_gap >= 120.0, "kat %d lobisi: etkileşimliler birbirinden en az 120 px uzakta (en yakın %.0f)" % [f, min_gap])
 			check((lobby.get_node_or_null("Slime") != null) == (f == 5), "kat %d: slime yalnız kat 5'te" % f)
 			check((lobby.get_node_or_null("Npc_umbra") != null) == (f == 9), "kat %d: Umbra (yazı-tura) yalnız kat 9 lobisinde" % f)
-			check((lobby.get_node_or_null("Npc_asansor") != null) == (f == 13), "kat %d: Bozuk Asansör yalnız kat 13 lobisinde" % f)
+			check((lobby.get_node_or_null("Npc_asansor") != null) == (f == 10), "kat %d: Bozuk Asansör yalnız kat 10 lobisinde" % f)
 			var ev_npc: Npc = null
 			if f == 9:
 				ev_npc = lobby.get_node_or_null("Npc_umbra") as Npc
-			elif f == 13:
+			elif f == 10:
 				ev_npc = lobby.get_node_or_null("Npc_asansor") as Npc
 			if ev_npc != null:
 				check(str(ev_npc.get_meta("event", "")) == StoryFloors.lobby_event(f), "kat %d: olay karakterine olay işlenmiş" % f)
@@ -10463,13 +10530,13 @@ func _test_new_events() -> void:
 	Story.reset_fallback()
 	Chest.opened_ids = {}
 	Interact.reset()
-	check(StoryFloors.end_event(4) == "flood" and StoryFloors.end_event(7) == "gold_rain" and StoryFloors.end_event(10) == "rockfall" and StoryFloors.end_event(11) == "blackout" and StoryFloors.end_event(14) == "wind", "kat sonu olay çizelgesi")
+	check(StoryFloors.end_event(4) == "flood" and StoryFloors.end_event(7) == "gold_rain" and StoryFloors.end_event(10) == "rockfall" and StoryFloors.end_event(11) == "blackout" and StoryFloors.end_event(9) == "wind", "kat sonu olay çizelgesi")
 	check(StoryFloors.end_event(1) == "" and StoryFloors.end_event(18) == "", "olaysız katlar boş")
-	check(StoryFloors.lobby_event(15) == "dogum" and StoryFloors.event_npc("dogum") == "umbra", "doğum günü lobi olayı: Umbra")
+	check(StoryFloors.lobby_event(11) == "dogum" and StoryFloors.event_npc("dogum") == "umbra", "doğum günü lobi olayı: Umbra")
 	check(Dialogue.problems(StoryFloors.event_dialogue("dogum")).is_empty(), "doğum günü konuşması geçerli")
 	for ev in ["portre", "parola", "sigorta"]:
 		check(Dialogue.problems(StoryFloors.event_dialogue(ev)).is_empty() and NpcTalk.NPCS.has(StoryFloors.event_npc(ev)) and NpcExtra.has(StoryFloors.event_npc(ev)), "lobi olayı %s: konuşma geçerli, karakter tanımlı" % ev)
-	check(StoryFloors.lobby_event(6) == "portre" and StoryFloors.lobby_event(8) == "parola" and StoryFloors.lobby_event(16) == "sigorta", "yeni lobi olayları: kat 6, 8, 16")
+	check(StoryFloors.lobby_event(6) == "portre" and StoryFloors.lobby_event(8) == "parola" and StoryFloors.lobby_event(12) == "sigorta", "yeni lobi olayları: kat 6, 8, 12")
 	# Ressam: altın yetmezse fail düğümü; yeterse öder, can verir
 	var pp := _spawn_player(300.0)
 	pp.gold = 20
@@ -10580,7 +10647,7 @@ func _test_new_events() -> void:
 	var fr := run.current_room()
 	check(fr != null and fr.floor_no == 1 and not run.start_end_event(fr), "kat 1'de kat sonu olayı yok")
 	# Hikâye karakterleri (eski ara oda sakinleri) lobide: kat 1 hariç her katta, olay/slime varsa dükkânın sağında
-	check(not StoryFloors.has_pocket_npc(1) and StoryFloors.has_pocket_npc(2) and StoryFloors.has_pocket_npc(18), "hikâye karakteri: kat 2-18")
+	check(not StoryFloors.has_pocket_npc(1) and StoryFloors.has_pocket_npc(2) and StoryFloors.has_pocket_npc(12) and not StoryFloors.has_pocket_npc(13), "hikâye karakteri: kat 2-12")
 	check(fr.get_node_or_null("Npc_tellal") == null, "kat 1 lobisinde hikâye karakteri yok (öğretici bozulmaz)")
 	for f in [2, 3, 5, 10]:
 		run.current = FloorPlan.index_of(f - 1, 5)
