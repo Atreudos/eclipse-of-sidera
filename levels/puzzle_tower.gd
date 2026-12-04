@@ -60,11 +60,41 @@ func fire() -> Projectile:
 
 
 func _draw() -> void:
-	if not Art.draw(self, "puzzle_tower", Rect2(-48.0, -64.0, 96.0, 128.0), _t):
-		draw_rect(Rect2(-18.0, -4.0, 36.0, 64.0), Color(0.16, 0.12, 0.2))
-		draw_rect(Rect2(-18.0, -4.0, 36.0, 64.0), Color(1.0, 0.76, 0.38, 0.6), false, 2.0)
-		var glow := 0.25 + 0.75 * _tell
-		draw_circle(Vector2.ZERO, 16.0, Color(1.0, 0.8, 0.2, 0.4 + 0.5 * glow))
-		draw_circle(Vector2.ZERO, 7.0, Color(1, 1, 1, 0.9))
-		draw_circle(Vector2.ZERO, 16.0 + 14.0 * _tell, Color(1.0, 0.8, 0.2, 0.15 * _tell))
-		draw_line(Vector2.ZERO, Vector2(float(dir) * 30.0, 0.0), Color(1.0, 0.8, 0.2, 0.7), 4.0)
+	if Art.draw(self, "puzzle_tower", Rect2(-48.0, -64.0, 96.0, 128.0), _t):
+		return
+	var d := float(dir)
+	var stone := Color(0.22, 0.2, 0.26)
+	var hi := Color(0.38, 0.36, 0.43)
+	var lo := Color(0.11, 0.1, 0.14)
+	var drop := maxf(RoomLayouts.FLOOR_Y - position.y, 24.0)
+	# kaide bloğu
+	draw_rect(Rect2(-24.0, 22.0, 48.0, drop - 22.0), stone)
+	draw_rect(Rect2(-24.0, 22.0, 48.0, drop - 22.0), hi.darkened(0.2), false, 1.5)
+	for yy in range(40, int(drop) - 4, 17):
+		draw_line(Vector2(-24.0, float(yy)), Vector2(24.0, float(yy)), lo, 1.0)
+	draw_rect(Rect2(-30.0, 18.0, 60.0, 8.0), hi.darkened(0.25))
+	# kanatlar (arkada)
+	var wing := PackedVector2Array([Vector2(-d * 6.0, -8.0), Vector2(-d * 30.0, -40.0), Vector2(-d * 38.0, -14.0), Vector2(-d * 26.0, 6.0), Vector2(-d * 8.0, 14.0)])
+	draw_colored_polygon(wing, lo.lightened(0.05))
+	draw_polyline(wing + PackedVector2Array([wing[0]]), stone.lightened(0.1), 1.5)
+	# gövde (oturan gargoyl)
+	var body := PackedVector2Array([Vector2(-16.0, 20.0), Vector2(-14.0, -6.0), Vector2(-4.0, -20.0), Vector2(10.0, -22.0), Vector2(18.0, -8.0), Vector2(16.0, 20.0)])
+	draw_colored_polygon(body, stone)
+	draw_polyline(body + PackedVector2Array([body[0]]), hi, 2.0)
+	# baş + çıkıntılı ağız (atış yönüne bakar)
+	var head := PackedVector2Array([Vector2(d * 2.0, -20.0), Vector2(d * 22.0, -14.0), Vector2(d * 34.0, -2.0), Vector2(d * 28.0, 8.0), Vector2(d * 8.0, 8.0), Vector2(-d * 2.0, -4.0)])
+	draw_colored_polygon(head, stone.lightened(0.05))
+	draw_polyline(head + PackedVector2Array([head[0]]), hi, 2.0)
+	# boynuzlar
+	draw_line(Vector2(d * 4.0, -20.0), Vector2(-d * 4.0, -36.0), hi, 3.0)
+	draw_line(Vector2(d * 12.0, -17.0), Vector2(d * 10.0, -33.0), hi, 3.0)
+	# göz + ağız ışığı (atıştan önce parlar)
+	var glow := 0.25 + 0.75 * _tell
+	var gold := Color(1.0, 0.8, 0.25)
+	draw_circle(Vector2(d * 15.0, -9.0), 4.5 + 2.5 * _tell, Color(gold, 0.55 + 0.45 * glow))
+	draw_circle(Vector2(d * 15.0, -9.0), 2.0, Color(1, 1, 1, 0.95))
+	var mouth := Vector2(d * 31.0, 1.0)
+	draw_circle(mouth, 5.0 + 9.0 * _tell, Color(gold, 0.15 + 0.5 * _tell))
+	if _tell > 0.0:
+		draw_circle(mouth, 20.0 * _tell + 6.0, Color(gold, 0.18 * _tell))
+

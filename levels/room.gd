@@ -98,6 +98,7 @@ var spawn_meta: Dictionary = {}
 
 ## Bulmaca odasıysa mantığı ve kilitli ödül sandığı (düşman yok; çözülünce oda temizlenir). Yoksa null.
 var puzzle: PuzzleLogic = null
+var puzzle_gate: PuzzleGate = null
 var puzzle_kind := ""
 var reward_chest: Chest = null
 var puzzle_t := 0.0
@@ -195,11 +196,18 @@ func _build_puzzle(kind_name: String, width: float) -> void:
 	reward_chest.seed_value = (_rng.randi() if _rng != null else 7) % 1000000 + 1
 	reward_chest.position = Vector2(PuzzleLogic.chest_x(width), RoomLayouts.FLOOR_Y)
 	add_child(reward_chest)
+	puzzle_gate = PuzzleGate.new()
+	puzzle_gate.name = "PuzzleGate"
+	puzzle_gate.accent = Color(palette["accent"]).lerp(Color(1.0, 0.82, 0.3), 0.5)
+	puzzle_gate.position = Vector2(PuzzleLogic.chest_x(width), RoomLayouts.FLOOR_Y)
+	add_child(puzzle_gate)
 	puzzle.solved.connect(_on_puzzle_solved)
 	puzzle.progress.connect(func(t: String) -> void: puzzle_progress.emit(t))
 
 
 func _on_puzzle_solved() -> void:
+	if puzzle_gate != null:
+		puzzle_gate.solved = true
 	if reward_chest != null and is_instance_valid(reward_chest):
 		reward_chest.locked = false
 	var total := 0
@@ -212,6 +220,8 @@ func _on_puzzle_solved() -> void:
 
 
 func _tick_puzzle(delta: float) -> void:
+	if puzzle_gate != null:
+		puzzle_gate.frac = puzzle.fraction()
 	if puzzle.is_solved:
 		_wait -= delta
 		if _wait <= 0.0:
@@ -221,6 +231,8 @@ func _tick_puzzle(delta: float) -> void:
 	if puzzle_t >= PUZZLE_ASSIST_AFTER:
 		puzzle_assisted = true
 		puzzle.assist()
+		if puzzle_gate != null:
+			puzzle_gate.solved = true
 		puzzle_progress.emit("KİLİT GEVŞEDİ")
 		force_clear()
 

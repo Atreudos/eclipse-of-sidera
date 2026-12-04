@@ -322,6 +322,40 @@ static func _shuffled(n: int, rng: RandomNumberGenerator) -> Array[int]:
 	return a
 
 
+## Bulmacanın ilerlemesi 0..1 (mühürlü kapıdaki rün yuvaları bunu gösterir). Çözülünce 1.
+func fraction() -> float:
+	if is_solved:
+		return 1.0
+	var parts: Array[float] = []
+	if not crystals.is_empty():
+		var n := 0.0
+		for i in crystals.size():
+			if crystals[i].lit:
+				n += 1.0
+			elif int(spec.get("hits", 1)) > 1:
+				n += float(_hits[i]) / float(int(spec.get("hits", 1)))
+		parts.append(n / float(crystals.size()))
+	if not stars.is_empty():
+		if _stars_done:
+			parts.append(1.0)
+		elif bool(spec.get("sum", false)):
+			parts.append(clampf(float(lit_sum()) / float(maxi(target_sum, 1)), 0.0, 0.99))
+		elif bool(spec.get("lights", false)) or bool(spec.get("rhythm", false)):
+			parts.append(float(lit_count()) / float(stars.size()))
+		elif bool(spec.get("grow", false)):
+			parts.append((float(_round - 1) + float(_progress) / float(maxi(_round, 1))) / float(stars.size()))
+		else:
+			parts.append(float(_progress) / float(stars.size()))
+	if not plates.is_empty():
+		parts.append(float(plate_lit.count(true)) / float(plates.size()))
+	if parts.is_empty():
+		return 0.0
+	var sum := 0.0
+	for p in parts:
+		sum += p
+	return clampf(sum / float(parts.size()), 0.0, 0.99)
+
+
 func lanes_done() -> bool:
 	for cr in crystals:
 		if not cr.lit:
@@ -545,11 +579,25 @@ func _draw() -> void:
 			var next_up := not lit and (i == 0 or plate_lit[i - 1])
 			GameFont.draw_centered(self, str(i + 1), plates[i] + Vector2(0.0, -34.0), 26, Color(1.0, 0.82, 0.3, 1.0 if (lit or next_up) else 0.45))
 	if not is_solved and bool(spec.get("lights", false)):
-		GameFont.draw_centered(self, "Bir yıldıza vur: o ve komşuları döner. Hepsini yak.", Vector2(width * 0.5, 130.0), 22, Color(1, 1, 1, 0.75))
+		_plaque("Bir yıldıza vur: o ve komşuları döner. Hepsini yak.", Vector2(width * 0.5, 130.0), 22)
 	elif not is_solved and bool(spec.get("rhythm", false)):
-		GameFont.draw_centered(self, "Yalnız PARLAYAN yıldıza vur. Yanmayana vurursan baştan.", Vector2(width * 0.5, 130.0), 22, Color(1, 1, 1, 0.75))
+		_plaque("Yalnız PARLAYAN yıldıza vur. Yanmayana vurursan baştan.", Vector2(width * 0.5, 130.0), 22)
 	elif not is_solved and bool(spec.get("sum", false)):
-		GameFont.draw_centered(self, "HEDEF %d" % target_sum, Vector2(width * 0.5, 120.0), 52, Color(1.0, 0.82, 0.3, 0.95))
-		GameFont.draw_centered(self, "Yakılanların toplamı: %d. Aşarsan hepsi söner." % lit_sum(), Vector2(width * 0.5, 160.0), 22, Color(1, 1, 1, 0.75))
+		_plaque("HEDEF %d" % target_sum, Vector2(width * 0.5, 120.0), 52, Color(1.0, 0.82, 0.3, 0.95))
+		_plaque("Yakılanların toplamı: %d. Aşarsan hepsi söner." % lit_sum(), Vector2(width * 0.5, 172.0), 22)
 	if _plate_clock >= 0.0:
-		GameFont.draw_centered(self, "%.1f" % _plate_clock, Vector2(width * 0.5, 150.0), 56, Color(1.0, 0.82, 0.3, 0.9))
+		_plaque("%.1f" % _plate_clock, Vector2(width * 0.5, 150.0), 56, Color(1.0, 0.82, 0.3, 0.9))
+
+
+## Duvara gömülü oyma taş levha üstünde yazı (ipuçları ve hedef sayısı).
+func _plaque(text: String, center: Vector2, size: int, color: Color = Color(0.92, 0.9, 0.84, 0.9)) -> void:
+	var w := GameFont.width(text, size) + 44.0
+	var h := float(size) + 22.0
+	var r := Rect2(center.x - w * 0.5, center.y - h * 0.5, w, h)
+	draw_rect(r.grow(5.0), Color(0.07, 0.06, 0.09, 0.55))
+	draw_rect(r, Color(0.13, 0.12, 0.17, 0.92))
+	draw_rect(r, Color(0.36, 0.34, 0.41), false, 2.0)
+	draw_rect(r.grow(-6.0), Color(0.05, 0.05, 0.08, 0.6), false, 1.0)
+	for c in [r.position + Vector2(8.0, 8.0), r.position + Vector2(r.size.x - 8.0, 8.0), r.position + Vector2(8.0, r.size.y - 8.0), r.end - Vector2(8.0, 8.0)]:
+		draw_circle(c, 2.0, Color(0.45, 0.43, 0.5))
+	GameFont.draw_centered(self, text, center, size, color)
