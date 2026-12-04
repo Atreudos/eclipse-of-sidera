@@ -33,6 +33,7 @@ var gate: Callable = Callable()
 var _t := 0.0
 var _light_t := 0.0
 var _player: Player
+var _glow_light: FlickerLight = null
 
 
 func _ready() -> void:
@@ -40,6 +41,9 @@ func _ready() -> void:
 	add_to_group("lanterns")
 	add_to_group(Interact.GROUP)
 	_hook_player()
+	_glow_light = FlickerLight.make(accent.lerp(Color(1.0, 0.8, 0.45), 0.6), 0.0, 420.0, self, Vector2(0.0, -150.0))
+	_glow_light.name = "LanternLight"
+	_glow_light.flicker = 0.6
 
 
 func _exit_tree() -> void:
@@ -113,6 +117,8 @@ func _process(delta: float) -> void:
 	if _player != null and is_instance_valid(_player) and not _player.dead:
 		var d := _player.global_position - global_position
 		in_range = absf(d.x) <= RANGE_X and absf(d.y) <= RANGE_Y
+	if _glow_light != null:
+		_glow_light.base_energy = 0.12 + 1.6 * flame_level()
 	queue_redraw()
 
 

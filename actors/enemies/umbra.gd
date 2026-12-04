@@ -205,6 +205,10 @@ func _ready() -> void:
 	abilities = spec["moves"]
 	max_hp = UmbraKit.hp_for(floor_no, max_hp)
 	super._ready()
+	var ul := FlickerLight.make(Color(0.68, 0.4, 1.0), 0.8, 300.0, self, Vector2(0.0, -40.0))
+	ul.name = "UmbraLight"
+	ul.pulse = 0.3
+	ul.pulse_speed = 2.4
 	add_to_group("boss")
 	_base_gravity = gravity
 	_rng.randomize()

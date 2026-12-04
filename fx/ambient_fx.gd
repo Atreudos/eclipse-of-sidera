@@ -3,15 +3,18 @@ extends Node2D
 ## Odaya hafif ortam parçacıkları (toz, kıvılcım, yağmur, kül). Kata göre tema seçilir; her oda bir tane taşır.
 ## Parçacıklar CPUParticles2D'dir (GL Compatibility uyumlu), oda koordinatındadır. Godot'ta henüz koşulmadı.
 
-## Varsayılan "dust"; buradaki katlar kendi temasını alır.
-const THEMES := {4: "rain", 13: "rain", 6: "ember", 7: "ember", 12: "ember", 16: "ember", 17: "ash", 18: "ash"}
+## Kat temasına göre ortam: mahzen = toz, arşiv = altın toz, dökümhane = kor, gözlemevi = yıldız tozu, tutulma = kül. Kat 4 (su baskını) yağmur.
+const THEMES := ["dust", "gold", "ember", "stars", "ash"]
+const RAIN_FLOOR := 4
 
 var theme := "dust"
 var particles: CPUParticles2D = null
 
 
 static func theme_of(floor_no: int) -> String:
-	return str(THEMES.get(floor_no, "dust"))
+	if floor_no == RAIN_FLOOR:
+		return "rain"
+	return str(THEMES[clampi(FloorPlan.theme_index(floor_no), 0, THEMES.size() - 1)])
 
 
 ## Odaya ortam efekti ekler (bir kez). Oda yoksa null.
@@ -20,7 +23,7 @@ static func attach(room: Room) -> AmbientFx:
 		return null
 	var fx := AmbientFx.new()
 	fx.name = "Ambient"
-	fx.theme = theme_of(room.floor_no)
+	fx.theme = "house" if room.kind == FloorPlan.Kind.LOBBY and room.floor_no > 0 else theme_of(room.floor_no)
 	room.add_child(fx)
 	fx.build(room.rect.size)
 	return fx
@@ -98,6 +101,44 @@ func build(area: Vector2) -> void:
 	p.emitting = true
 	particles = p
 	add_child(p)
+	_atmosphere(w)
+
+
+## Süzülen ışıltılar + sis (tema renginde).
+func _atmosphere(w: float) -> void:
+	var fy := RoomLayouts.FLOOR_Y
+	var mote_color := Color(0.75, 0.8, 1.0, 0.5)
+	var amount := clampi(int(w / 75.0), 10, 34)
+	var mote_size := 0.22
+	var speed := 10.0
+	match theme:
+		"gold":
+			mote_color = Color(1.0, 0.84, 0.5, 0.6)
+		"ember":
+			mote_color = Color(1.0, 0.6, 0.3, 0.55)
+			mote_size = 0.18
+		"stars":
+			mote_color = Color(0.6, 0.9, 1.0, 0.75)
+			mote_size = 0.16
+			speed = 6.0
+		"ash":
+			mote_color = Color(0.8, 0.6, 1.0, 0.6)
+		"rain":
+			mote_color = Color(0.7, 0.85, 1.0, 0.35)
+		"house":
+			mote_color = Color(1.0, 0.88, 0.55, 0.55)
+			mote_size = 0.3
+			speed = 7.0
+			amount = clampi(int(w / 120.0), 8, 20)
+	var m := LightFx.motes(w, fy - 40.0, mote_color, amount, speed, mote_size)
+	m.z_index = 4
+	add_child(m)
+	if theme != "house":
+		var fog := FogFx.new()
+		fog.name = "Fog"
+		fog.color = FogFx.color_for(theme)
+		add_child(fog)
+		fog.build(w, int(w) + theme.length())
 
 
 ## Başta ve sonda saydam, ortada `mid` renginde bir renk geçişi (`start`, `end`: uçlar).

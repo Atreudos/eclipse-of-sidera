@@ -231,6 +231,10 @@ func _ready() -> void:
 	dash_charges = stats.int_value("dash_charges")
 	_air_jumps_left = stats.int_value("air_jumps")
 	add_to_group("player")
+	var pl := FlickerLight.make(Color(1.0, 0.9, 0.76), 1.0, 380.0, self, Vector2(0.0, -34.0))
+	pl.name = "PlayerLight"
+	pl.flicker = 0.25
+	pl.flicker_speed = 0.6
 	melee.source = self
 	melee.set_faction("player")
 	melee.active = false

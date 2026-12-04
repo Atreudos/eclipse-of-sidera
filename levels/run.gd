@@ -91,6 +91,8 @@ var dev_layouts := {}
 var victory_shown := false
 ## Kat 1 öğretici rehberi (yalnız kat 1'de ve profilde öğretici bitmemişse; yoksa null).
 var tutorial: TutorialGuide = null
+## Dünyanın ortam ışığı (CanvasModulate); odaya girince temaya göre geçiş yapar.
+var ambient: AmbientLight = null
 
 var _trans: Trans = Trans.NONE
 var _trans_t := 0.0
@@ -406,6 +408,7 @@ func _enter_room(index: int, first: bool = false, announce: bool = true) -> void
 		prev.door.close(true)
 	current = index
 	var room := _build_room(index)
+	_set_ambient(room, first)
 	camera.set_bounds(room.camera_rect(), first)
 	if has_next_room(index):
 		_build_room(index + 1)
@@ -426,6 +429,22 @@ func _enter_room(index: int, first: bool = false, announce: bool = true) -> void
 	EventBus.room_entered.emit(index)
 	room_changed.emit(index)
 	save_checkpoint()
+
+
+## Oda temasına göre ortam ışığı. Lobi sıcak ve aydınlık, Gölge odası biraz daha karanlık ve mor.
+func _set_ambient(room: Room, instant: bool = false) -> void:
+	if ambient == null:
+		ambient = AmbientLight.new()
+		ambient.name = "Ambient"
+		add_child(ambient)
+	if room == null:
+		return
+	var c := AmbientLight.HOUSE
+	if floors_enabled and room.kind != FloorPlan.Kind.LOBBY:
+		c = AmbientLight.for_theme(FloorPlan.theme_index(room.floor_no), room.kind == FloorPlan.Kind.BOSS)
+	elif not floors_enabled:
+		c = AmbientLight.for_theme(0)
+	ambient.fade_to(c, instant)
 
 
 func _set_hud_room(room: Room, wave_now: int, wave_total: int, is_cleared: bool) -> void:
@@ -512,7 +531,7 @@ func _place_props(room: Room, count: int, lo: float = 300.0, hi: float = -1.0) -
 	for i in count:
 		for tries in 14:
 			var x := r.randf_range(lo, maxf(top, lo + 50.0))
-			var ok := true
+			var ok := not room.under_platform(x, 60.0)
 			for t in taken:
 				if absf(t.x - x) < t.y:
 					ok = false
@@ -546,9 +565,9 @@ func _place_secret_door(room: Room, loc: Dictionary) -> void:
 	var parts := sk.split(":")
 	var w := room.rect.size.x
 	var x := w * 0.62
-	for frac in [0.62, 0.4, 0.8]:
+	for frac in [0.62, 0.4, 0.8, 0.3, 0.7, 0.5, 0.9, 0.2]:
 		x = w * float(frac)
-		var clear := true
+		var clear := not room.under_platform(x, 110.0)
 		for c in room.get_children():
 			if c is Chest and absf((c as Chest).position.x - x) < 230.0:
 				clear = false
@@ -687,8 +706,8 @@ func _place_room_chest(room: Room, loc: Dictionary) -> void:
 	var used: Array[float] = []
 	for i in count:
 		var x := r.randf_range(lo, hi)
-		for tries in 6:
-			var far := true
+		for tries in 14:
+			var far := not room.under_platform(x, 60.0)
 			for u in used:
 				if absf(u - x) < 260.0:
 					far = false
@@ -852,6 +871,8 @@ func _side_switch() -> void:
 		player.global_position = side_room.entry_pos()
 		camera.set_bounds(side_room.camera_rect(), true)
 		in_side_room = true
+		if ambient != null:
+			ambient.fade_to(AmbientLight.HOUSE if _side_kind == "finale" else AmbientLight.for_theme(FloorPlan.theme_index(side_room.floor_no)).lightened(0.1), true)
 		if _side_kind == "npc":
 			hud.announcer.push("ARA ODA", GameFont.YELLOW, 52, 1.4)
 		elif _side_kind == "finale":
@@ -866,6 +887,7 @@ func _side_switch() -> void:
 			door = (_side_door if _side_kind != "npc" and is_instance_valid(_side_door) else room.get_node_or_null("SideDoor")) as Node2D
 			player.global_position = Vector2(door.global_position.x if door != null else room.rect.position.x + 200.0, 600.0)
 			camera.set_bounds(room.camera_rect(), true)
+			_set_ambient(room, true)
 			var next := rooms.get(current + 1) as Room
 			if next != null and room.is_cleared():
 				camera.extend_bounds(next.camera_rect())

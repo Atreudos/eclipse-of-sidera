@@ -20,8 +20,13 @@ var _dust := 0.0
 var _last_open := 0.0
 
 
+var _light: FlickerLight = null
+
+
 func _ready() -> void:
-	z_index = -3
+	z_index = -2
+	_light = FlickerLight.make(Color(1.0, 0.78, 0.4), 0.0, 380.0, self, Vector2(0.0, -110.0))
+	_light.flicker = 0.5
 	add_to_group("puzzle_gates")
 
 
@@ -33,6 +38,7 @@ func _process(delta: float) -> void:
 	elif not solved and _open > 0.0:
 		_open = 0.0
 	_dust = maxf(_dust - delta * 0.6, 0.0)
+	_light.base_energy = 0.12 + 0.55 * frac + 1.5 * open_amount()
 	queue_redraw()
 
 

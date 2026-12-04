@@ -34,6 +34,8 @@ func _ready() -> void:
 	add_to_group("shop_stands")
 	add_to_group(Interact.GROUP)
 	_hook_player()
+	var sl := FlickerLight.make(Color(1.0, 0.8, 0.5), 0.8, 300.0, self, Vector2(0.0, -90.0))
+	sl.flicker = 0.4
 
 
 func _exit_tree() -> void:

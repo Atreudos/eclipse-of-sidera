@@ -26,11 +26,11 @@ const BAYS := {
 }
 ## Zemindeki eşyalar (tema başına havuz).
 const FURNITURE := {
-	0: ["crates", "barrels", "rack", "sacks", "barrels", "crates", "bones"],
-	1: ["bookcase", "desk", "books", "globe", "bookcase", "candles"],
-	2: ["anvil", "ingots", "barrels", "brazier", "rack", "anvil"],
-	3: ["telescope", "starchart", "orrery", "brazier", "desk", "telescope"],
-	4: ["statue", "rubble", "candles", "statue", "rubble"],
+	0: ["crates", "barrels", "rack", "sacks", "vases", "skulls", "mushrooms", "chest", "barrels", "crates", "weapons", "vases", "bones", "coins"],
+	1: ["bookcase", "desk", "books", "globe", "vases", "bookcase", "candles", "chest", "vases", "skulls"],
+	2: ["anvil", "ingots", "barrels", "brazier", "rack", "cauldron", "weapons", "anvil", "coins", "vases", "chest"],
+	3: ["telescope", "starchart", "orrery", "brazier", "vases", "desk", "telescope", "chest", "mushrooms", "books"],
+	4: ["statue", "rubble", "candles", "vases", "statue", "skulls", "weapons", "rubble", "chest"],
 }
 
 var width := 1600.0
@@ -216,6 +216,30 @@ func _col_xs() -> Array:
 	return xs
 
 
+## Tavandan sarkan zincirler, fenerler, kafesler.
+func _hangings(d: Node2D) -> void:
+	var xs := _col_xs()
+	var n := int(width / 520.0)
+	for i in n:
+		var hx := _rng.randf_range(160.0, width - 160.0)
+		var bad := false
+		for cx in xs:
+			if absf(hx - float(cx)) < 60.0:
+				bad = true
+		for kc in keep_clear:
+			if hx > float((kc as Array)[0]) - 40.0 and hx < float((kc as Array)[1]) + 40.0:
+				bad = true
+		if bad:
+			continue
+		var r := _rng.randf()
+		if r < 0.4:
+			DecorProps.chains(d, hx, _rng, _rng.randf_range(70.0, 170.0))
+		elif r < 0.8 and theme_index != 4:
+			DecorProps.hanging_lantern(d, hx, _rng.randf_range(110.0, 190.0), _rng, _lights)
+		else:
+			DecorProps.hanging_cage(d, hx, _rng.randf_range(150.0, 230.0), _rng)
+
+
 func _wall_decor(d: Node2D) -> void:
 	var fy := RoomLayouts.FLOOR_Y
 	_ceiling(d)
@@ -236,6 +260,7 @@ func _wall_decor(d: Node2D) -> void:
 	for x in xs:
 		_column(d, float(x))
 	_door_frames(d)
+	_hangings(d)
 	_corner_webs(d)
 	# Zincirler
 	var chains := int(width / 500.0)
@@ -372,9 +397,8 @@ func _bay(d: Node2D, kind: String, cx: float, bw: float) -> void:
 			d.draw_line(Vector2(cx, ys - hw * 0.55), Vector2(cx, yb), _stone(-0.2), 5.0)
 			d.draw_line(Vector2(cx - hw * 0.55, ys + 70.0), Vector2(cx + hw * 0.55, ys + 70.0), _stone(-0.2), 5.0)
 			d.draw_rect(Rect2(cx - hw * 0.55 - 12.0, yb, hw * 1.1 + 24.0, 12.0), _stone(0.1))
-			# Işık huzmesi (zemine doğru)
-			var beam := PackedVector2Array([Vector2(cx - hw * 0.5, yb), Vector2(cx + hw * 0.5, yb), Vector2(cx + hw * 1.1, fy), Vector2(cx - hw * 0.1, fy)])
-			d.draw_colored_polygon(beam, Color(0.7, 0.78, 1.0, 0.035))
+			# Işık huzmesi (animasyonlu, DecorGlow çizer)
+			_lights.append({"pos": Vector2(cx, yb), "kind": "ray", "phase": _rng.randf() * 6.28, "size": 1.0, "w": hw})
 		"starwin":
 			var cyw := 270.0
 			var r := minf(hw * 0.55, 100.0)
@@ -518,7 +542,28 @@ func _furniture(d: Node2D, kind: String, x: float) -> void:
 	var fy := RoomLayouts.FLOOR_Y
 	var wood := Color(0.24, 0.16, 0.1)
 	var iron := Color(0.14, 0.13, 0.15)
+	if kind in ["crates", "barrels", "rack", "sacks", "bones", "bookcase", "desk", "books", "globe", "candles", "anvil", "ingots", "telescope", "starchart", "orrery", "statue", "rubble", "brazier"]:
+		DecorProps.shadow(d, x, fy, 110.0)
+	var band := _accent(1.0).darkened(0.1)
 	match kind:
+		"vases":
+			var n := 2 + _rng.randi() % 2
+			var ceramics := [Color(0.55, 0.3, 0.2), Color(0.2, 0.32, 0.5), Color(0.28, 0.24, 0.3), Color(0.5, 0.42, 0.22), Color(0.3, 0.42, 0.34)]
+			for i in n:
+				var vx := x - 38.0 + float(i) * 40.0 + _rng.randf_range(-6.0, 6.0)
+				DecorProps.vase(d, vx, fy, _rng.randi() % 3, ceramics[_rng.randi() % ceramics.size()], band, _rng.randf_range(0.85, 1.15))
+		"skulls":
+			DecorProps.skulls(d, x, fy, _rng)
+		"mushrooms":
+			DecorProps.mushrooms(d, x, fy, _rng, _lights)
+		"cauldron":
+			DecorProps.cauldron(d, x, fy, _rng, _lights)
+		"weapons":
+			DecorProps.weapon_stand(d, x, fy)
+		"chest":
+			DecorProps.chest(d, x, fy, _rng, _lights, _rng.randf() < 0.3)
+		"coins":
+			DecorProps.coin_pile(d, x, fy, _rng, _lights)
 		"crates":
 			_crate(d, x - 34.0, fy - 54.0, 54.0, wood)
 			_crate(d, x + 24.0, fy - 44.0, 44.0, wood.darkened(0.1))
@@ -827,6 +872,7 @@ func _house_wall(d: Node2D) -> void:
 					var pts := PackedVector2Array([Vector2(cx + s2 * (ww * 0.5 + 16.0), wy - 10.0), Vector2(cx + s2 * (ww * 0.5 - 22.0), wy - 10.0), Vector2(cx + s2 * (ww * 0.5 - 14.0), wy + 150.0), Vector2(cx + s2 * (ww * 0.5 + 20.0), wy + 170.0)])
 					d.draw_colored_polygon(pts, cur)
 					d.draw_polyline(pts, cur.lightened(0.2), 1.5)
+				_lights.append({"pos": Vector2(cx, wy + 202.0), "kind": "ray", "phase": _rng.randf() * 6.28, "size": 1.0, "w": ww * 0.8})
 				var beam := PackedVector2Array([Vector2(cx - ww * 0.4, wy + 202.0), Vector2(cx + ww * 0.4, wy + 202.0), Vector2(cx + ww * 1.0, fy), Vector2(cx - ww * 0.2, fy)])
 				d.draw_colored_polygon(beam, Color(0.7, 0.75, 1.0, 0.03))
 			"frame":
@@ -906,12 +952,89 @@ func _house_floor_items(d: Node2D) -> void:
 # ---------------------------------------------------------------- ışık katmanı
 
 class DecorGlow extends Node2D:
+	## Pencereden zemine inen ışık hüzmesi: katmanlı eğik şerit, içinde süzülen toz.
+	func _draw_ray(p: Vector2, w: float, ph: float) -> void:
+		var fy := RoomLayouts.FLOOR_Y
+		var amp := 0.75 + 0.25 * sin(_t * 0.5 + ph)
+		var shift := w * 0.7
+		for i in 4:
+			var f := float(i) / 4.0
+			var inset := w * 0.5 * f
+			var poly := PackedVector2Array([
+				Vector2(p.x - w * 0.5 + inset, p.y),
+				Vector2(p.x + w * 0.5 - inset, p.y),
+				Vector2(p.x + w * 0.5 - inset + shift, fy),
+				Vector2(p.x - w * 0.5 + inset + shift * 0.9, fy),
+			])
+			draw_colored_polygon(poly, Color(0.6, 0.7, 1.0, 0.022 * amp))
+		for k in 7:
+			var u := fposmod(_t * 0.025 + float(k) / 7.0 + ph, 1.0)
+			var y := lerpf(p.y, fy, u)
+			var cx := lerpf(p.x, p.x + shift * 0.95, u) + sin(_t * 0.6 + float(k) * 2.3) * w * 0.28
+			draw_circle(Vector2(cx, y), 1.6, Color(0.85, 0.9, 1.0, 0.5 * amp * sin(u * PI)))
+
 	var decor: RoomDecor
 	var _t := 0.0
+	var _spawned := false
+
+	func _ready() -> void:
+		var m := CanvasItemMaterial.new()
+		m.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+		material = m
 
 	func _process(delta: float) -> void:
 		_t += delta
+		if not _spawned and _t > 0.1 and not decor.lights().is_empty():
+			_spawned = true
+			_spawn_fx()
 		queue_redraw()
+
+	## Her ışık noktası için gerçek ışık + kıvılcım + duman (bir kez).
+	func _spawn_fx() -> void:
+		for l in decor.lights():
+			var kind := str(l["kind"])
+			var p: Vector2 = l["pos"]
+			var k: float = l["size"]
+			var node := Node2D.new()
+			node.position = p
+			node.z_index = -2
+			add_child(node)
+			match kind:
+				"torch":
+					var li := FlickerLight.make(Color(1.0, 0.68, 0.34), 1.7, 440.0 * k, node, Vector2(0.0, -14.0))
+					li.flicker = 1.0
+					li.phase = float(l["phase"])
+					node.add_child(LightFx.embers(Vector2(0.0, -10.0), 5, 1.0 * k))
+					node.add_child(LightFx.smoke(Vector2(0.0, -26.0), 3, 1.0 * k))
+				"candle":
+					var li2 := FlickerLight.make(Color(1.0, 0.74, 0.4), 0.9, 210.0 * k, node, Vector2(0.0, -8.0))
+					li2.flicker = 1.0
+					li2.phase = float(l["phase"])
+					node.add_child(LightFx.embers(Vector2(0.0, -8.0), 2, 0.5 * k))
+				"furnace":
+					var li3 := FlickerLight.make(Color(1.0, 0.5, 0.2), 1.9, 500.0 * k, node, Vector2(0.0, -20.0))
+					li3.flicker = 0.7
+					li3.pulse = 0.25
+					li3.pulse_speed = 1.6
+					li3.phase = float(l["phase"])
+					node.add_child(LightFx.embers(Vector2(0.0, -16.0), 9, 1.4 * k))
+					node.add_child(LightFx.smoke(Vector2(0.0, -34.0), 3, 1.6 * k))
+				"glow":
+					var gc: Color = l.get("col", Color(1, 1, 1))
+					var gl := FlickerLight.make(gc, 0.85, 190.0 * k, node)
+					gl.pulse = 0.35
+					gl.pulse_speed = 1.8
+					gl.phase = float(l["phase"])
+					node.add_child(LightFx.motes(60.0 * k, 50.0 * k, Color(gc, 0.8), 3, 8.0, 0.14))
+				"ray":
+					var wd: float = l.get("w", 60.0)
+					var rl := FlickerLight.make(Color(0.62, 0.72, 1.0), 0.55, 300.0, node, Vector2(wd * 0.6, RoomLayouts.FLOOR_Y - p.y - 40.0))
+					rl.pulse = 0.2
+					rl.pulse_speed = 0.7
+					rl.phase = float(l["phase"])
+				_:
+					var li4 := FlickerLight.make(Color(1.0, 0.8, 0.5), 0.7, 240.0 * k, node)
+					li4.flicker = 0.5
 
 	func _draw() -> void:
 		if decor == null:
@@ -922,17 +1045,24 @@ class DecorGlow extends Node2D:
 			var ph: float = l["phase"]
 			var flick := 0.5 + 0.5 * sin(_t * 9.0 + ph) * sin(_t * 5.3 + ph * 1.7)
 			match str(l["kind"]):
+				"ray":
+					_draw_ray(p, float(l.get("w", 60.0)), ph)
+				"glow":
+					var gcol: Color = l.get("col", Color(1, 1, 1))
+					var pul := 0.7 + 0.3 * sin(_t * 1.8 + ph)
+					for gi in 3:
+						draw_circle(p, (10.0 + 12.0 * float(2 - gi)) * k, Color(gcol, 0.05 * pul))
 				"torch", "candle":
 					var s := (1.0 if str(l["kind"]) == "torch" else 0.55) * k
 					var warm := Color(1.0, 0.7, 0.3)
 					for i in 5:
-						draw_circle(p + Vector2(0.0, -8.0), (28.0 + 46.0 * float(4 - i)) * s * (0.85 + 0.15 * flick), Color(warm, 0.02 + 0.006 * flick))
+						draw_circle(p + Vector2(0.0, -8.0), (28.0 + 46.0 * float(4 - i)) * s * (0.85 + 0.15 * flick), Color(warm, 0.008 + 0.003 * flick))
 					var fh := (16.0 + 8.0 * flick) * s
 					draw_colored_polygon(PackedVector2Array([p + Vector2(-5.0 * s, 0.0), p + Vector2(5.0 * s, 0.0), p + Vector2(sin(_t * 7.0 + ph) * 2.0, -fh)]), Color(1.0, 0.72, 0.25, 0.95))
 					draw_colored_polygon(PackedVector2Array([p + Vector2(-2.5 * s, 0.0), p + Vector2(2.5 * s, 0.0), p + Vector2(0.0, -fh * 0.55)]), Color(1.0, 0.95, 0.75))
 				"furnace":
 					for i in 5:
-						draw_circle(p, (50.0 + 64.0 * float(4 - i)) * k * (0.9 + 0.1 * flick), Color(1.0, 0.45, 0.12, 0.022 + 0.005 * flick))
+						draw_circle(p, (50.0 + 64.0 * float(4 - i)) * k * (0.9 + 0.1 * flick), Color(1.0, 0.45, 0.12, 0.01 + 0.003 * flick))
 					for j in 3:
 						var fh2 := (22.0 + 14.0 * sin(_t * 6.0 + ph + float(j) * 2.0)) * k
 						var fx := p.x + (float(j) - 1.0) * 14.0 * k

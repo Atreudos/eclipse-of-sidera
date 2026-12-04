@@ -10620,11 +10620,11 @@ func _test_new_events() -> void:
 	await _frames(4)
 	check(not is_instance_valid(bo) or not bo.running, "ışıklar süre bitince geri gelir")
 	# Ortam efektleri
-	check(AmbientFx.theme_of(13) == "rain" and AmbientFx.theme_of(6) == "ember" and AmbientFx.theme_of(17) == "ash" and AmbientFx.theme_of(1) == "dust", "ortam efekti temaları")
+	check(AmbientFx.theme_of(4) == "rain" and AmbientFx.theme_of(8) == "ember" and AmbientFx.theme_of(12) == "ash" and AmbientFx.theme_of(1) == "dust" and AmbientFx.theme_of(5) == "gold" and AmbientFx.theme_of(10) == "stars", "ortam efekti temaları")
 	var amb := AmbientFx.attach(room)
 	check(amb != null and amb.particles != null and amb.particles.emitting, "oda ortam parçacığı taşır")
 	check(AmbientFx.attach(room) == null, "ortam efekti odaya bir kez eklenir")
-	for th in ["rain", "ember", "ash", "dust"]:
+	for th in ["rain", "ember", "ash", "dust", "gold", "stars", "house"]:
 		var a := AmbientFx.new()
 		a.theme = th
 		_world.add_child(a)

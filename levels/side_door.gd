@@ -17,7 +17,7 @@ var _player: Player
 
 
 func _ready() -> void:
-	z_index = -3
+	z_index = -2
 	add_to_group("side_doors")
 	add_to_group(Interact.GROUP)
 	_hook_player()

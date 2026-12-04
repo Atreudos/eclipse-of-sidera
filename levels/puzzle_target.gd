@@ -23,6 +23,9 @@ var _deny_t := 0.0
 var _hit_t := 0.0
 
 
+var _light: FlickerLight = null
+
+
 func _ready() -> void:
 	collision_layer = 0
 	collision_mask = 0
@@ -57,6 +60,10 @@ func set_lit(value: bool) -> void:
 func _process(delta: float) -> void:
 	super._process(delta)
 	_t += delta
+	if _light == null:
+		_light = FlickerLight.make(Color(0.5, 0.9, 1.0) if kind == "crystal" else Color(1.0, 0.82, 0.35), 0.0, 230.0, self)
+		_light.pulse = 0.2
+	_light.base_energy = 1.2 if lit else (0.7 if hint_t > 0.0 else 0.0)
 	hint_t = maxf(hint_t - delta, 0.0)
 	_deny_t = maxf(_deny_t - delta, 0.0)
 	_hit_t = maxf(_hit_t - delta, 0.0)
