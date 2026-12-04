@@ -714,6 +714,13 @@ func _place_room_chest(room: Room, loc: Dictionary) -> void:
 			if far:
 				break
 			x = r.randf_range(lo, hi)
+		if room.under_platform(x, 60.0):
+			var cx := lo
+			while cx <= hi:
+				if not room.under_platform(cx, 60.0):
+					x = cx
+					break
+				cx += 40.0
 		used.append(x)
 		_add_chest(room, x, "room%d" % i, r)
 

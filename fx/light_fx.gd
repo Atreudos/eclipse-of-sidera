@@ -87,3 +87,15 @@ static func motes(width: float, height: float, color: Color, amount: int, speed:
 	p.color_ramp = _ramp(c0, c1, c0)
 	p.emitting = true
 	return p
+
+
+## Kısa ışık çakması (parry, vuruş, ölüm, patlama): `life` sn'de söner ve kendini siler. Oyun zamanına bağlı (hitstop'ta donar).
+static func flash(parent: Node, global_pos: Vector2, color: Color, energy: float = 1.5, radius: float = 180.0, life: float = 0.25) -> void:
+	if parent == null or not parent.is_inside_tree():
+		return
+	var l := FlickerLight.make(color, energy, radius, parent)
+	l.global_position = global_pos
+	l.z_index = 30
+	var tw := l.create_tween()
+	tw.tween_property(l, "gain", 0.0, life).from(1.0).set_ease(Tween.EASE_OUT)
+	tw.tween_callback(l.queue_free)

@@ -57,6 +57,7 @@ func _on_parry(actor: Node, _hitbox: Node) -> void:
 	if a == null or not is_instance_valid(a):
 		return
 	var f := float(a.get("facing")) if "facing" in a else 1.0
+	LightFx.flash(a.get_parent(), a.global_position + Vector2(f * 36.0, -20.0), Color(1.0, 0.85, 0.4), 2.4, 320.0, 0.38)
 	ArtFx.play(a.get_parent(), "fx_parry_flash", a.global_position + Vector2(f * 36.0, -6.0))
 
 

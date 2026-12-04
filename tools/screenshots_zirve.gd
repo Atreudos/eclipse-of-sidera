@@ -50,12 +50,13 @@ func _run() -> void:
 	run.player.stats.set_base("max_health", 99.0)
 	run.player.health = 99
 	await _frames(20)
-	for s in [[10, 4], [12, 4], [5, 4], [3, 4]]:
+	var list := [[2, 4], [4, 4], [6, 4], [8, 4], [10, 4], [11, 4]]
+	for s in list:
 		_goto(FloorPlan.index_of(s[0], s[1]))
 		run._set_ambient(run.current_room(), true)
-		await _frames(100)
+		await _frames(50)
 		var room := run.current_room()
 		run.player.global_position = Vector2(room.rect.position.x + 900.0, 600.0)
-		await _frames(40)
+		await _frames(20)
 		await _shot("i_kat%d_o%d" % [s[0], s[1]])
 	get_tree().quit()

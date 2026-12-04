@@ -253,7 +253,7 @@ func _build_background(width: float, opts: Dictionary = {}) -> void:
 	decor.furnish = kind == FloorPlan.Kind.COMBAT and not opts.has("puzzle")
 	var clear: Array = [[0.0, 220.0], [width - 300.0, width]]
 	for sp in layout.get("spawns", []):
-		clear.append([float(sp[0]) - 110.0, float(sp[0]) + 110.0])
+		clear.append([float(sp[0]) - 60.0, float(sp[0]) + 60.0])
 	for pr in decor.platforms:
 		clear.append([(pr as Rect2).position.x - 40.0, (pr as Rect2).end.x + 40.0])
 	decor.keep_clear = clear

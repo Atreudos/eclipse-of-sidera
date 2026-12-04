@@ -98,8 +98,10 @@ func _draw_layer(d: Node2D, which: String) -> void:
 		"furn":
 			if mode == MODE_HOUSE:
 				_house_floor_items(d)
-			elif furnish:
-				_floor_furniture(d)
+			else:
+				if furnish:
+					_floor_furniture(d)
+				_floor_scatter(d)
 		"plat":
 			for r in platforms:
 				_platform_structure(d, r as Rect2)
@@ -689,6 +691,44 @@ func _furniture(d: Node2D, kind: String, x: float) -> void:
 				d.draw_colored_polygon(poly, _stone(-0.1).darkened(_rng.randf_range(0.0, 0.3)))
 		_:
 			pass
+
+
+## Zeminde alçak, engel olmayan ayrıntılar: çakıl, su birikintisi, kemik, kırık çömlek, tek tük para, çatlak. Her yerde olabilir.
+func _floor_scatter(d: Node2D) -> void:
+	var fy := RoomLayouts.FLOOR_Y
+	var n := int(width / 140.0)
+	for i in n:
+		var x := _rng.randf_range(80.0, width - 80.0)
+		var r := _rng.randf()
+		if r < 0.3:
+			for j in 4:
+				var px := x + _rng.randf_range(-22.0, 22.0)
+				var ps := _rng.randf_range(3.0, 8.0)
+				d.draw_colored_polygon(PackedVector2Array([Vector2(px, fy), Vector2(px + ps, fy), Vector2(px + ps * 0.7, fy - ps * 0.7), Vector2(px + ps * 0.2, fy - ps * 0.8)]), _stone(-0.15).darkened(_rng.randf_range(0.0, 0.3)))
+		elif r < 0.5:
+			var pw := _rng.randf_range(40.0, 90.0)
+			var pts := PackedVector2Array()
+			for j in 14:
+				var t := TAU * float(j) / 14.0
+				pts.append(Vector2(x + cos(t) * pw * 0.5, fy + 5.0 + sin(t) * 3.5))
+			d.draw_colored_polygon(pts, Color(0.05, 0.07, 0.12, 0.7))
+			d.draw_arc(Vector2(x - pw * 0.15, fy + 4.0), pw * 0.18, PI, TAU, 8, Color(0.6, 0.75, 1.0, 0.35), 1.2)
+		elif r < 0.64:
+			var bc := Color(0.74, 0.7, 0.62, 0.9)
+			d.draw_line(Vector2(x - 12.0, fy - 2.0), Vector2(x + 14.0, fy - 4.0), bc, 3.5)
+			d.draw_circle(Vector2(x - 13.0, fy - 3.0), 3.0, bc)
+			d.draw_circle(Vector2(x + 15.0, fy - 5.0), 3.0, bc)
+		elif r < 0.78:
+			# kırık çömlek parçaları
+			var cc := Color(0.5, 0.3, 0.2).darkened(_rng.randf_range(0.0, 0.3))
+			for j in 3:
+				var sx := x + float(j) * 12.0 - 12.0
+				d.draw_colored_polygon(PackedVector2Array([Vector2(sx, fy), Vector2(sx + 11.0, fy), Vector2(sx + 8.0, fy - 8.0 - float(j) * 2.0), Vector2(sx + 2.0, fy - 5.0)]), cc)
+		elif r < 0.9:
+			d.draw_circle(Vector2(x, fy - 3.0), 3.4, Color(0.85, 0.66, 0.2))
+			d.draw_arc(Vector2(x, fy - 3.0), 3.4, PI, TAU * 0.9, 6, Color(1, 0.95, 0.6, 0.8), 1.0)
+		else:
+			d.draw_line(Vector2(x, fy + 1.0), Vector2(x + _rng.randf_range(-14.0, 14.0), fy + 12.0), Color(0, 0, 0, 0.5), 1.5)
 
 
 func _crate(d: Node2D, x: float, y: float, s: float, c: Color) -> void:

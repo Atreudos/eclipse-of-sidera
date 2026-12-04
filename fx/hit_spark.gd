@@ -19,6 +19,7 @@ static func spawn(parent: Node, pos: Vector2, direction: Vector2, spark_color: C
 	var dir_n := direction.normalized() if direction.length() > 0.01 else Vector2.RIGHT
 	if ArtFx.play(parent, "fx_hit_spark", pos, {"rot": dir_n.angle(), "scale": maxf(spark_size, 0.6), "z": 25}) != null:
 		return
+	LightFx.flash(parent, pos, spark_color.lerp(Color(1.0, 0.85, 0.6), 0.5), 0.9, 110.0 * maxf(spark_size, 0.7), 0.14)
 	var fx := HitSpark.new()
 	fx.color = spark_color
 	fx.dir = direction.normalized() if direction.length() > 0.01 else Vector2.RIGHT

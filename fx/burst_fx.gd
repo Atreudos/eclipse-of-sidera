@@ -30,5 +30,6 @@ static func spawn(parent: Node, pos: Vector2, tint: Color = Color(1.0, 0.9, 0.7)
 	parent.add_child(b)
 	b.global_position = pos
 	b.emitting = true
+	LightFx.flash(parent, pos, tint, 1.3, 150.0 + float(count) * 4.0, 0.3)
 	var timer := b.get_tree().create_timer(b.lifetime + 0.4)
 	timer.timeout.connect(b.queue_free)
