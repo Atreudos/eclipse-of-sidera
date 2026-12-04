@@ -85,6 +85,8 @@ var reward_choice: RewardChoice = null
 var won := false
 ## false iken hikâye konuşmaları (Gölge'nin kat sonu sözleri, final) açılmaz. Testler kapatır.
 var story_enabled := true
+## Geliştirme/ekran görüntüsü: oda numarası -> zorunlu yerleşim adı.
+var dev_layouts := {}
 ## Zafer ekranı açıldı.
 var victory_shown := false
 ## Kat 1 öğretici rehberi (yalnız kat 1'de ve profilde öğretici bitmemişse; yoksa null).
@@ -209,6 +211,8 @@ func puzzle_kind_of(room_index: int) -> String:
 
 ## Oda `i`'nin yerleşimi. Katlı kipte lobi ve Gölge odasının yerleşimi sabit; savaş odalarında bir öncekiyle aynı olmaz.
 func layout_for(room_index: int) -> String:
+	if dev_layouts.has(room_index):
+		return str(dev_layouts[room_index])
 	if not floors_enabled:
 		if room_index <= 0:
 			return FIRST_LAYOUT
