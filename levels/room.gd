@@ -156,7 +156,7 @@ func build(room_index: int, x_left: float, layout_name: String, enemies_parent: 
 	position = Vector2(x_left, 0.0)
 	rect = Rect2(x_left, 0.0, width, RoomLayouts.HEIGHT)
 	name = "Room%d" % index
-	_build_background(width)
+	_build_background(width, opts)
 	_build_solids(width, left_wall)
 	_build_platforms()
 	door = Door.new()
@@ -177,12 +177,6 @@ func build(room_index: int, x_left: float, layout_name: String, enemies_parent: 
 		add_child(floor_exit)
 	if opts.has("puzzle"):
 		_build_puzzle(String(opts["puzzle"]), width)
-	if kind == FloorPlan.Kind.LOBBY:
-		var decor := LobbyDecor.new()
-		decor.name = "Decor"
-		decor.width = width
-		decor.accent = palette["accent"]
-		add_child(decor)
 
 
 ## Bulmaca parçalarını ve kilitli ödül sandığını kurar.
@@ -231,25 +225,26 @@ func _tick_puzzle(delta: float) -> void:
 		force_clear()
 
 
-func _build_background(width: float) -> void:
-	var bg := Node2D.new()
-	bg.name = "Background"
-	bg.z_index = -10
-	add_child(bg)
-	_add_rect(bg, Rect2(0.0, 0.0, width, RoomLayouts.CAMERA_HEIGHT), palette["wall"])
-	# Sütunlar: oda başına hafif kaydırılmış, böylece her oda biraz farklı görünür.
-	var shift := float(_rng.randi_range(0, 120)) if _rng != null else 0.0
-	var x := 150.0 + shift
-	while x < width - 120.0:
-		_add_rect(bg, Rect2(x, 0.0, 40.0, RoomLayouts.FLOOR_Y), palette["pillar"])
-		x += 470.0
-	# Zemin: kamera aşağıyı da gösterebilsin diye derinliğe uzanır, aşağı doğru kararır.
-	var floor_color: Color = palette["floor"]
-	var depth := RoomLayouts.CAMERA_HEIGHT - RoomLayouts.FLOOR_Y
-	_add_rect(self, Rect2(0.0, RoomLayouts.FLOOR_Y, width, depth), floor_color)
-	_add_rect(self, Rect2(0.0, RoomLayouts.FLOOR_Y + 70.0, width, depth - 70.0), floor_color.darkened(0.3))
-	_add_rect(self, Rect2(0.0, RoomLayouts.FLOOR_Y + 150.0, width, depth - 150.0), floor_color.darkened(0.55))
-	_add_rect(self, Rect2(0.0, RoomLayouts.FLOOR_Y, width, 4.0), palette["edge"])
+func _build_background(width: float, opts: Dictionary = {}) -> void:
+	var decor := RoomDecor.new()
+	decor.name = "RoomDecor"
+	decor.width = width
+	decor.palette = palette
+	decor.mode = RoomDecor.MODE_HOUSE if kind == FloorPlan.Kind.LOBBY else RoomDecor.MODE_DUNGEON
+	var ti := FloorPlan.THEMES.find(theme_id)
+	decor.theme_index = ti if ti >= 0 else mini(index / 3, FloorPlan.THEMES.size() - 1)
+	decor.floor_no = floor_no
+	decor.layout_id = layout_id
+	decor.seed_value = (_rng.randi() if _rng != null else 1) & 0x7fffffff
+	decor.platforms = RoomLayouts.platform_rects(layout_id)
+	# Zemin eşyası: savaş odalarında; Gölge odası, bulmaca ve lobi (ev) dışında. Doğma noktaları ve kapılar boş kalır.
+	decor.furnish = kind == FloorPlan.Kind.COMBAT and not opts.has("puzzle")
+	var clear: Array = [[0.0, 220.0], [width - 300.0, width]]
+	for sp in layout.get("spawns", []):
+		clear.append([float(sp[0]) - 110.0, float(sp[0]) + 110.0])
+	decor.keep_clear = clear
+	add_child(decor)
+	decor.build()
 
 
 func _build_solids(width: float, left_wall: bool) -> void:
@@ -277,8 +272,6 @@ func _build_platforms() -> void:
 		var cs := _add_shape(body, r.position + r.size * 0.5, r.size)
 		cs.one_way_collision = true
 		cs.add_to_group("platforms")
-		_add_rect(self, r, palette["platform"])
-		_add_rect(self, Rect2(r.position, Vector2(r.size.x, 3.0)), (palette["platform"] as Color).lightened(0.25))
 
 
 func _add_shape(body: StaticBody2D, center: Vector2, size: Vector2) -> CollisionShape2D:

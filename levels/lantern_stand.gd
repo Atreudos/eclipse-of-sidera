@@ -169,8 +169,8 @@ func _draw_plate() -> void:
 
 ## Yer tutucu: basamaklı taş kaide, demir direk, altıgen kafes, içinde alev.
 func _draw_placeholder(f: float) -> void:
-	var stone := Color(0.2, 0.16, 0.2)
-	var iron := Color(0.1, 0.09, 0.11)
+	var stone := Color(0.26, 0.22, 0.26)
+	var iron := Color(0.24, 0.22, 0.27).lerp(Color(0.1, 0.09, 0.11), f * 0.6)
 	# Kaide
 	draw_rect(Rect2(-58.0, -14.0, 116.0, 14.0), stone.darkened(0.3))
 	draw_rect(Rect2(-46.0, -32.0, 92.0, 18.0), stone.darkened(0.1))
@@ -186,7 +186,7 @@ func _draw_placeholder(f: float) -> void:
 	var bot := -130.0
 	var cx := 0.0
 	var body := PackedVector2Array([Vector2(cx - 30.0, bot), Vector2(cx + 30.0, bot), Vector2(cx + 40.0, bot - 40.0), Vector2(cx + 30.0, top + 24.0), Vector2(cx - 30.0, top + 24.0), Vector2(cx - 40.0, bot - 40.0)])
-	var glass := Color(0.12, 0.12, 0.17).lerp(Color(1.0, 0.7, 0.3), f * 0.55)
+	var glass := Color(0.17, 0.2, 0.3).lerp(Color(1.0, 0.7, 0.3), f * 0.6)
 	draw_colored_polygon(body, Color(glass, 0.9))
 	# Alev
 	if f > 0.02:

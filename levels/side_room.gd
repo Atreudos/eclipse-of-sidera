@@ -29,6 +29,8 @@ var chests: Array[Chest] = []
 ## "finale": konuşma durakları ve sondaki son fener.
 var stations: Array[Npc] = []
 var final_lantern: LanternStand = null
+var _decor: RoomDecor = null
+var _plat_rects: Array = []
 
 
 ## `x_left`: odanın sol kenarı (dünya). `rng`: sandık türleri için.
@@ -42,11 +44,6 @@ func build(x_left: float, floor_n: int, npc_id: String, rng: RandomNumberGenerat
 	palette = Room.palette_for_floor(floor_n)
 	_build_background()
 	_build_solids()
-	var decor := LobbyDecor.new()
-	decor.name = "Decor"
-	decor.width = width
-	decor.accent = palette["accent"]
-	add_child(decor)
 	return_door = SideDoor.new()
 	return_door.name = "ReturnDoor"
 	return_door.label = "ÇIK"
@@ -68,6 +65,7 @@ func build(x_left: float, floor_n: int, npc_id: String, rng: RandomNumberGenerat
 			_build_key_parkour()
 		"treasure":
 			_build_treasure(rng)
+	_finish_decor()
 
 
 ## ZİRVE: yürünen anı koridoru. Üç durak (Mira, Küçük El, Umbra) ve sondaki SON FENER (12.).
@@ -120,8 +118,7 @@ func _build_key_parkour() -> void:
 		cs.one_way_collision = true
 		cs.add_to_group("platforms")
 		body.add_child(cs)
-		_rect(self, r, palette["platform"])
-		_rect(self, Rect2(r.position, Vector2(r.size.x, 3.0)), (palette["platform"] as Color).lightened(0.25))
+		_plat_rects.append(r)
 	var l := Launcher.new()
 	l.name = "Launcher"
 	l.position = Vector2(1290.0, fy)
@@ -163,21 +160,22 @@ func door_pos() -> Vector2:
 
 
 func _build_background() -> void:
-	var bg := Node2D.new()
-	bg.name = "Background"
-	bg.z_index = -10
-	add_child(bg)
-	_rect(bg, Rect2(0.0, 0.0, width, RoomLayouts.CAMERA_HEIGHT), palette["wall"])
-	var x := 260.0
-	while x < width - 120.0:
-		_rect(bg, Rect2(x, 0.0, 40.0, RoomLayouts.FLOOR_Y), palette["pillar"])
-		x += 380.0
-	var fc: Color = palette["floor"]
-	var depth := RoomLayouts.CAMERA_HEIGHT - RoomLayouts.FLOOR_Y
-	_rect(self, Rect2(0.0, RoomLayouts.FLOOR_Y, width, depth), fc)
-	_rect(self, Rect2(0.0, RoomLayouts.FLOOR_Y + 70.0, width, depth - 70.0), fc.darkened(0.3))
-	_rect(self, Rect2(0.0, RoomLayouts.FLOOR_Y + 150.0, width, depth - 150.0), fc.darkened(0.55))
-	_rect(self, Rect2(0.0, RoomLayouts.FLOOR_Y, width, 4.0), palette["edge"])
+	_decor = RoomDecor.new()
+	_decor.name = "RoomDecor"
+	_decor.width = width
+	_decor.palette = palette
+	_decor.mode = RoomDecor.MODE_HOUSE if kind == "finale" else RoomDecor.MODE_DUNGEON
+	_decor.theme_index = FloorPlan.theme_index(floor_no)
+	_decor.floor_no = floor_no
+	_decor.seed_value = floor_no * 7919 + kind.length()
+	_decor.furnish = false
+	add_child(_decor)
+
+
+## Platformlar kurulduktan sonra çağrılır: duvar ve yapılar çizilir.
+func _finish_decor() -> void:
+	_decor.platforms = _plat_rects
+	_decor.build()
 
 
 func _build_solids() -> void:
