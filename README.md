@@ -205,3 +205,9 @@ Kamera ayarları `fx/shake_camera.gd` dosyasının en üstündeki `@export` değ
 - **Dinamik ışıklandırma** (`fx/ambient_light.gd`, `fx/flicker_light.gd`, `fx/light_fx.gd`): `Run` içinde tek bir `AmbientLight` (CanvasModulate) odanın temasına göre ortam rengini yumuşakça değiştirir (lobi sıcak, Gölge odası mor-karanlık). Gerçek `PointLight2D` ışıkları (`FlickerLight`): meşale/mum/ocak (titrer), oyuncu, fener standı (alev gücüne göre), bulmaca yıldız/kristalleri, mühürlü kapı, Umbra, dükkân, pencere hüzmesinin zemine düşen ışığı, parlayan mantar/kazan/süs sandık/altın yığını. Parry, vuruş ve patlamalarda kısa ışık çakması (`LightFx.flash`). HUD ayrı katman olduğundan karanlıktan etkilenmez.
 - **Atmosfer efektleri**: meşale kıvılcımı + duman (`LightFx.embers/smoke`), yer ve orta yükseklik **sis** (`fx/fog_fx.gd`, tema renginde), animasyonlu pencere **ışık hüzmeleri** (içinde süzülen toz), tema başına süzülen ışıltılar (`AmbientFx`: mahzen toz, arşiv altın toz, dökümhane kor, gözlemevi yıldız tozu, tutulma mor kül, lobi ateş böceği).
 - **Detay eşyalar** (`levels/decor_props.gd`): seramik vazo/küp/amfora, kafatası yığını, parlayan mantarlar, kazan, silah standı, süs sandık, altın yığını, tavandan zincir/fener/kafes; zeminde çakıl, su birikintisi, kemik, kırık çömlek, para. Kapı, sandık ve esprili eşyalar platform yapılarının (bacak/galeri) önüne yerleştirilmez (`Room.under_platform`). Ekran görüntüsü: `tools/screenshots_zirve.tscn`.
+
+## Burç fenerleri ve final
+- Her katın sonunda o katın **burç feneri** yanar (kat 1 Yay, 2 Boğa, 3 Koç, 4 İkizler, 5 Yengeç, 6 Aslan, 7 Başak, 8 Terazi, 9 Akrep, 10 Oğlak, 11 Kova, 12 Balık; `EnemyRoster.LIT_ORDER`).
+- Feneri yanan burç sonraki katlarda dalgalara hep karışır ve her iki katta bir çoğalır (`EnemyRoster.apply_lit`). Kat 1 öğreticisi etkilenmez.
+- Final (kat 12 boss odası): Gölge + 12 burcun hepsi bir arada.
+- Ayarlar: Ses, ekran sarsıntısı, tam ekran (`GameSettings`, `user://settings.cfg`).

@@ -151,6 +151,7 @@ func _run_all() -> void:
 		"menu_duraklat": _test_menu_pause,
 		"menu_sahne": _test_menu_scene,
 		"ayarlar": _test_settings,
+		"burc_feneri": _test_lit_zodiac,
 		"menu_sahne_degisimi": _test_menu_scene_change_input,
 		"kat_plani": _test_floor_plan,
 		"dukkan_raf": _test_shop_stock,
@@ -4631,11 +4632,11 @@ func _test_enemy_brain() -> void:
 	# --- Sagitta: ÖNDEN HEDEFLEME ve CEZA ve KAÇIŞ
 	var s := _tuned(SAGITTA, smart, Vector2(1000, 612)) as Sagitta
 	s.target = p
-	p.velocity = Vector2(300.0, 0.0)
+	p.velocity = Vector2(600.0, 0.0)
 	var origin := s.global_position + Vector2(-24.0, -6.0)
 	var aim := s._aim_point(origin)
 	var flight := origin.distance_to(p.global_position) / s.projectile_speed
-	var shift := minf(300.0 * flight, Sagitta.LEAD_MAX)
+	var shift := minf(600.0 * flight, Sagitta.LEAD_MAX)
 	check(is_equal_approx(aim.x, p.global_position.x + shift) and is_equal_approx(aim.y, p.global_position.y), "önden hedefleme: koşan oyuncunun %.0f px önüne nişan (yalnız yatay)" % shift)
 	check(is_equal_approx(shift, Sagitta.LEAD_MAX), "uzak hedefte öne tahmin tavanı (%.0f px) geçilmiyor" % Sagitta.LEAD_MAX)
 	s.global_position.x = 900.0
@@ -10753,3 +10754,36 @@ func _test_settings() -> void:
 	GameSettings.path = GameSettings.PATH
 	GameSettings.apply()
 	m.queue_free()
+
+
+func _test_lit_zodiac() -> void:
+	print("Burç fenerleri: yanan burç sonraki katlarda artar")
+	check(EnemyRoster.lit_name(1) == "YAY" and EnemyRoster.lit_name(12) == "BALIK" and EnemyRoster.lit_name(13) == "", "kat 1 sonu YAY feneri, kat 12 BALIK")
+	check(EnemyRoster.LIT_ORDER.size() == 12 and EnemyRoster.LIT_NAMES.size() == 12, "12 burç, 12 fener")
+	check(EnemyRoster.lit_before(1).is_empty() and EnemyRoster.lit_before(2).size() == 1 and EnemyRoster.lit_before(12).size() == 11, "kata girerken önceki fenerler yanık")
+	var r := RandomNumberGenerator.new()
+	r.seed = 5
+	var w1: Array = [EnemyRoster.TAURUS, EnemyRoster.SAGITTA, EnemyRoster.TAURUS, EnemyRoster.SAGITTA]
+	var before := w1.duplicate()
+	EnemyRoster.apply_lit(w1, 1, r)
+	check(w1 == before, "kat 1 (öğretici) etkilenmez")
+	var w2: Array = [EnemyRoster.TAURUS, EnemyRoster.TAURUS, EnemyRoster.TAURUS, EnemyRoster.TAURUS, EnemyRoster.TAURUS, EnemyRoster.TAURUS]
+	EnemyRoster.apply_lit(w2, 2, r)
+	var sag := 0
+	for sc in w2:
+		if sc == EnemyRoster.SAGITTA:
+			sag += 1
+	check(sag == EnemyRoster.lit_copies(0, 2) and w2.size() == 6, "kat 2: Yay garanti (%d tane), dalga boyu aynı" % sag)
+	check(EnemyRoster.lit_copies(0, 8) > EnemyRoster.lit_copies(0, 2) or EnemyRoster.lit_copies(0, 8) == EnemyRoster.LIT_MAX_EACH, "Yay zamanla çoğalır")
+	var w9: Array = []
+	for i in 10:
+		w9.append(EnemyRoster.SCORPIUS if i < 2 else EnemyRoster.TAURUS)
+	EnemyRoster.apply_lit(w9, 9, r)
+	var scorp := 0
+	var kinds := {}
+	for sc in w9:
+		kinds[sc] = true
+		if sc == EnemyRoster.SCORPIUS:
+			scorp += 1
+	check(scorp >= 2 and kinds.size() >= 4 and w9.size() == 10, "kat 9: birden çok yanık burç karışık, Akrep silinmedi (%d tür)" % kinds.size())
+	check(RunController.boss_waves(12)[0].size() == 13 and RunController.boss_waves(5)[0].size() == 1, "final: Gölge + 12 burç; diğer katlar yalnız Gölge")

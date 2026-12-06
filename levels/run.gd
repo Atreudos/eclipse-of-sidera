@@ -164,6 +164,11 @@ static func boss_scene_for(_floor_no: int) -> PackedScene:
 
 ## Gölge odasının dalgaları: tek dalga, tek patron.
 static func boss_waves(floor_no: int) -> Array:
+	if FloorPlan.is_final_floor(floor_no):
+		# Final: Gölge + bütün burçlar (her biri bir tane) bir arada.
+		var all: Array = [boss_scene_for(floor_no)]
+		all.append_array(EnemyRoster.LIT_ORDER)
+		return [all]
 	return [[boss_scene_for(floor_no)]]
 
 
@@ -266,6 +271,8 @@ func make_waves(room_index: int) -> Array:
 			for i in scorpions:
 				wave[slots[i]] = SCORPIUS
 		EnemyRoster.apply(wave, int(loc["tier"]), r, w == 0)
+		if floors_enabled:
+			EnemyRoster.apply_lit(wave, int(loc["floor"]), r)
 		waves.append(wave)
 	if n == 0:
 		waves[0] = [TAURUS, SAGITTA]  # ilk savaş odasında her aileden bir tane
@@ -998,6 +1005,8 @@ func _setup_lantern(room: Room) -> void:
 	var st := LanternStand.new()
 	st.name = "Lantern"
 	st.number = room.floor_no
+	if EnemyRoster.lit_name(room.floor_no) != "":
+		st.caption = "%s FENERİ" % EnemyRoster.lit_name(room.floor_no)
 	st.accent = room.palette["accent"]
 	st.position = Vector2(float(room.layout.get("lantern_x", room.rect.size.x - 420.0)), RoomLayouts.FLOOR_Y)
 	room.add_child(st)
@@ -1017,6 +1026,9 @@ func _on_lantern_lit(st: LanternStand, room: Room) -> void:
 	var n := lanterns_lit(room)
 	hud.overlay.lanterns = n
 	hud.announcer.push_runs([["FENER ", GameFont.WHITE], ["%d / %d" % [n, FloorPlan.FLOOR_COUNT], GameFont.YELLOW], ["  YANDI", GameFont.WHITE]], 52, 2.4)
+	var zname := EnemyRoster.lit_name(room.floor_no)
+	if zname != "":
+		hud.announcer.push("%s FENERİ YANDI: %s artık daha sık gelecek" % [zname, zname], GameFont.YELLOW, 26, 3.2)
 	if is_instance_valid(st):
 		BurstFx.spawn(room, st.position + Vector2(0.0, -178.0), Color(1.0, 0.9, 0.6), 30, 520.0)
 	room.release_exit()
