@@ -166,7 +166,7 @@ static func boss_scene_for(_floor_no: int) -> PackedScene:
 static func boss_waves(floor_no: int) -> Array:
 	if FloorPlan.is_final_floor(floor_no):
 		# Final: Gölge + bütün burçlar (her biri bir tane) bir arada.
-		var all: Array = [boss_scene_for(floor_no)]
+		var all: Array = [boss_scene_for(floor_no), EnemyRoster.TAURUS, EnemyRoster.GEMINI]
 		all.append_array(EnemyRoster.LIT_ORDER)
 		return [all]
 	return [[boss_scene_for(floor_no)]]
@@ -270,9 +270,10 @@ func make_waves(room_index: int) -> Array:
 				slots[j] = tmp
 			for i in scorpions:
 				wave[slots[i]] = SCORPIUS
-		EnemyRoster.apply(wave, int(loc["tier"]), r, w == 0)
-		if floors_enabled:
-			EnemyRoster.apply_lit(wave, int(loc["floor"]), r)
+		if floors_enabled and int(loc["floor"]) >= 2:
+			EnemyRoster.apply_lit(wave, int(loc["floor"]), r)  # yalnız Boğa + feneri yanmış burçlar
+		else:
+			EnemyRoster.apply(wave, int(loc["tier"]), r, w == 0)
 		waves.append(wave)
 	if n == 0:
 		waves[0] = [TAURUS, SAGITTA]  # ilk savaş odasında her aileden bir tane
@@ -941,13 +942,15 @@ func _setup_reward(room: Room) -> void:
 	room.add_child(stand)
 	stand.set_choice(reward_choice)
 	room.reward = stand
-	stand.requested.connect(_on_reward_requested)
+	stand.picked.connect(_on_reward_picked)
 
 
-func _on_reward_requested(stand: RewardStand) -> void:
+func _on_reward_picked(_stand: RewardStand, index: int) -> void:
 	if player == null or not is_instance_valid(player) or player.dead or _trans != Trans.NONE:
 		return
-	hud.reward_menu.open_reward(player, stand.choice, stand)
+	var why := take_reward(index)
+	if why != "":
+		hud.announcer.push(why, GameFont.WHITE, 30, 1.6)
 
 
 ## Ödülden `index`. eşyayı alır (menüyle aynı yol; testler ve geliştirme için). Başarılıysa "", değilse neden.
@@ -962,10 +965,6 @@ func _on_reward_taken(item: ItemData, left: Array, room: Room) -> void:
 	if is_instance_valid(room):
 		_after_reward(room)
 	hud.announcer.push_runs([["ALINDI  ", GameFont.WHITE], [item.upper_name(), item.color()]], 40, 2.0)
-	for it in left:
-		var other := it as ItemData
-		if other != null and other.umbra_allowed:
-			hud.announcer.push_runs([["GÖLGE ALDI  ", Color(0.78, 0.55, 1.0)], [other.upper_name(), other.color()]], 36, 2.4)
 	if is_instance_valid(room):
 		_save_floor_checkpoint(room.floor_no + 1)
 
@@ -1028,7 +1027,7 @@ func _on_lantern_lit(st: LanternStand, room: Room) -> void:
 	hud.announcer.push_runs([["FENER ", GameFont.WHITE], ["%d / %d" % [n, FloorPlan.FLOOR_COUNT], GameFont.YELLOW], ["  YANDI", GameFont.WHITE]], 52, 2.4)
 	var zname := EnemyRoster.lit_name(room.floor_no)
 	if zname != "":
-		hud.announcer.push("%s FENERİ YANDI: %s artık daha sık gelecek" % [zname, zname], GameFont.YELLOW, 26, 3.2)
+		hud.announcer.push("%s FENERİ" % zname, GameFont.YELLOW, 30, 2.6)
 	if is_instance_valid(st):
 		BurstFx.spawn(room, st.position + Vector2(0.0, -178.0), Color(1.0, 0.9, 0.6), 30, 520.0)
 	room.release_exit()
@@ -1126,9 +1125,6 @@ func _save_floor_checkpoint(next_floor: int) -> bool:
 # ---------------------------------------------------------------- akış
 
 func _process(delta: float) -> void:
-	if Input.is_action_just_pressed("restart"):
-		restart()
-		return
 	_tick_transition(delta)
 	_tick_side_room(delta)
 	_tick_victory(delta)

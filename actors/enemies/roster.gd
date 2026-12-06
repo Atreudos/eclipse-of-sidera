@@ -27,15 +27,16 @@ const TAURUS := preload("res://actors/enemies/taurus.tscn")
 const SAGITTA := preload("res://actors/enemies/sagitta.tscn")
 const SCORPIUS := preload("res://actors/enemies/scorpius.tscn")
 
-## FENER SIRASI: k. katın sonunda yanan fener bu listenin k. burcunun feneridir. Fener yanan burç sonraki katlarda
-## dalgalara hep karışır ve her iki katta bir daha çoğalır. Kat 1 sonu = YAY (Sagitta).
-const LIT_ORDER := [SAGITTA, TAURUS, ARIES, GEMINI, CANCER, LEO, VIRGO, LIBRA, SCORPIUS, CAPRICORN, AQUARIUS, PISCES]
-const LIT_NAMES := ["YAY", "BOĞA", "KOÇ", "İKİZLER", "YENGEÇ", "ASLAN", "BAŞAK", "TERAZİ", "AKREP", "OĞLAK", "KOVA", "BALIK"]
-## En çok bir burç dalgada bu kadar yuva tutar; tüm burçlar birlikte dalganın yarısını geçmez.
+## FENER SIRASI: k. katın sonunda yanan fener bu listenin k. burcunun feneridir. Fener yanan burç, bir SONRAKİ kattan itibaren
+## dalgalara girer ve her iki katta bir çoğalır. Henüz feneri yanmamış burç gelmez (Boğa fenersiz temel düşmandır, hep vardır).
+## 12. fener (ZİRVE, oyunun sonu) GÖLGE'nindir.
+const LIT_ORDER := [SAGITTA, SCORPIUS, ARIES, CANCER, GEMINI, LEO, VIRGO, LIBRA, CAPRICORN, AQUARIUS, PISCES]
+const LIT_NAMES := ["YAY", "AKREP", "KOÇ", "YENGEÇ", "İKİZLER", "ASLAN", "BAŞAK", "TERAZİ", "OĞLAK", "KOVA", "BALIK", "GÖLGE"]
+## En çok bir burç dalgada bu kadar yuva tutar.
 const LIT_MAX_EACH := 3
 
 
-## Gerçek kat `floor_no` (1..12) sonunda yanan burcun adı ("" = yok).
+## Gerçek kat `floor_no` (1..12) sonunda yanan fenerin adı ("" = yok).
 static func lit_name(floor_no: int) -> String:
 	if floor_no < 1 or floor_no > LIT_NAMES.size():
 		return ""
@@ -50,39 +51,45 @@ static func lit_before(floor_no: int) -> Array:
 	return out
 
 
-## Bir yanık burcun `floor_no` katında dalgada tuttuğu yuva sayısı: yandığı ilk katta 1 (Yay/Boğa temel düşman: +1), sonra her 2 katta +1.
+## Bir yanık burcun `floor_no` katında dalgada tuttuğu yuva sayısı: yandıktan sonraki ilk katta 1 (Yay: 2, eskiden temel düşmandı),
+## sonra her 2 katta +1. İkizler hep çift gelir.
 static func lit_copies(index: int, floor_no: int) -> int:
 	var since := floor_no - 2 - index
-	var base := 1 + since / 2 + (1 if index <= 1 else 0)
+	var base := 1 + since / 2 + (1 if index == 0 else 0)
 	return clampi(base, 1, LIT_MAX_EACH)
 
 
-## `wave` içine feneri yanık burçları yerleştirir (yerinde). Kat 1 (öğretici) ve küçük dalgalar etkilenmez.
-## `floor_no`: GERÇEK kat numarası (1..12), güç aşaması değil.
+## Kat `floor_no` (gerçek, 1..12) için dalgayı fener kuralına sokar (yerinde): yalnız Boğa ve feneri yanmış burçlar kalır,
+## yanık burçlar kendi paylarını alır. Kat 1 (öğretici) ve 3'ten küçük dalgalar etkilenmez.
 static func apply_lit(wave: Array, floor_no: int, rng: RandomNumberGenerator) -> void:
 	if floor_no < 2 or wave.size() < 3:
 		return
-	var budget := wave.size() / 2
 	var lit := lit_before(floor_no)
-	# Düzenli sıra: yeni yanan burç önce yer bulsun.
+	for i in wave.size():
+		var sc := wave[i] as PackedScene
+		if sc != TAURUS and not lit.has(sc):
+			wave[i] = TAURUS
+	var budget := wave.size() * 2 / 3
+	# Yeni yanan burç önce yer bulsun.
 	for idx in range(lit.size() - 1, -1, -1):
-		if budget <= 0:
-			break
 		var scene: PackedScene = lit[idx]
+		var want := lit_copies(idx, floor_no)
+		if scene == GEMINI:
+			want = maxi(want, 2)
 		var have := 0
 		for sc in wave:
 			if sc == scene:
 				have += 1
-		var want := lit_copies(idx, floor_no)
 		var guard := 0
-		while have < want and budget > 0 and guard < 40:
+		while have < want and guard < 60:
 			guard += 1
+			if scene == GEMINI and budget < 2 and have == 0:
+				break
+			if budget <= 0:
+				break
 			var i := rng.randi_range(0, wave.size() - 1)
-			var cur := wave[i] as PackedScene
-			if cur == scene or cur == SCORPIUS and scene != SCORPIUS:
+			if wave[i] != TAURUS:
 				continue
-			if cur != null and lit.has(cur) and cur != TAURUS and cur != SAGITTA:
-				continue  # başka bir yanık burcun yuvasını çalma
 			wave[i] = scene
 			have += 1
 			budget -= 1

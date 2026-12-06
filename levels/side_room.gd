@@ -83,7 +83,7 @@ func _build_finale() -> void:
 	final_lantern = LanternStand.new()
 	final_lantern.name = "FinalLantern"
 	final_lantern.number = FloorPlan.FLOOR_COUNT
-	final_lantern.caption = "SON FENER"
+	final_lantern.caption = "GÖLGE FENERİ"
 	final_lantern.accent = Color(1.0, 0.9, 0.55)
 	final_lantern.position = Vector2(FINALE_DOOR_X, RoomLayouts.FLOOR_Y)
 	add_child(final_lantern)

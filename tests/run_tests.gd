@@ -4640,6 +4640,7 @@ func _test_enemy_brain() -> void:
 	check(is_equal_approx(aim.x, p.global_position.x + shift) and is_equal_approx(aim.y, p.global_position.y), "önden hedefleme: koşan oyuncunun %.0f px önüne nişan (yalnız yatay)" % shift)
 	check(is_equal_approx(shift, Sagitta.LEAD_MAX), "uzak hedefte öne tahmin tavanı (%.0f px) geçilmiyor" % Sagitta.LEAD_MAX)
 	s.global_position.x = 900.0
+	p.velocity = Vector2(300.0, 0.0)
 	origin = s.global_position + Vector2(-24.0, -6.0)
 	aim = s._aim_point(origin)
 	flight = origin.distance_to(p.global_position) / s.projectile_speed
@@ -6153,7 +6154,8 @@ func _test_reward_stand_menu() -> void:
 	var menu := RewardMenu.new()
 	_world.add_child(menu)
 	var asked: Array = []
-	stand.requested.connect(func(s: RewardStand) -> void: asked.append(s))
+	var picked_idx: Array = []
+	stand.picked.connect(func(s: RewardStand, i: int) -> void: asked.append(s); picked_idx.append(i))
 	await _frames(3)
 	check(not stand.is_risen(), "sunaklar yükseliyor")
 	p.interacted.emit()
@@ -6162,7 +6164,11 @@ func _test_reward_stand_menu() -> void:
 	check(stand.is_risen() and stand.in_range, "yükseldi, oyuncu menzilde")
 	check(is_equal_approx(stand.altar_x(0), -RewardStand.SPACING * 0.5) and is_equal_approx(stand.altar_x(1), RewardStand.SPACING * 0.5), "iki sunak orijinin iki yanında")
 	p.interacted.emit()
-	check(asked.size() == 1 and asked[0] == stand, "yaklaşınca E: menü istendi")
+	check(asked.is_empty(), "iki sunak arasında (ikisine de uzak) E: bir şey alınmaz")
+	p.global_position.x = 640.0 + stand.altar_x(0)
+	await _frames(2)
+	p.interacted.emit()
+	check(asked.size() == 1 and asked[0] == stand and picked_idx[0] == 0, "sunağın yanında E: o sunaktaki eşya seçildi")
 	p.global_position.x += 900.0
 	await _frames(3)
 	p.interacted.emit()
@@ -6265,17 +6271,18 @@ func _test_reward_flow() -> void:
 	var menu := run.hud.reward_menu
 	p.global_position = boss_room.reward.global_position + Vector2(-90.0, -28.0)
 	await _wait_until(func() -> bool: return boss_room.reward.in_range and boss_room.reward.is_risen(), 120)
-	p.interacted.emit()
-	check(menu.is_open and get_tree().paused and menu.choice == run.reward_choice, "E: ödül menüsü açıldı")
 	var a := run.reward_choice.items[0]
 	var b := run.reward_choice.items[1]
-	menu._unhandled_input(_ui_key(KEY_ESCAPE))
-	check(not menu.is_open and not run.reward_choice.is_done() and not boss_room.floor_exit.is_open(), "Esc: seçim yapılmadı, geçit kapalı")
+	# İki sunağın ortasında E: hiçbir şey alınmaz (yeterince yakın sunak yok)
+	p.global_position.x = boss_room.reward.global_position.x
+	await _frames(3)
 	p.interacted.emit()
-	check(menu.is_open, "sunak yeniden açıldı")
-	menu.focus(1)
-	menu._unhandled_input(_ui_key(KEY_ENTER))
-	check(run.reward_choice.is_done() and run.reward_choice.chosen == 1 and not menu.is_open and not get_tree().paused, "ikinci eşya alındı, menü kapandı")
+	check(not run.reward_choice.is_done() and not boss_room.floor_exit.is_open(), "sunaklar arasında E: seçim yok, geçit kapalı")
+	# İkinci sunağın yanında E: eşya doğrudan alınır (menü yok)
+	p.global_position.x = boss_room.reward.global_position.x + boss_room.reward.altar_x(1)
+	await _frames(3)
+	p.interacted.emit()
+	check(run.reward_choice.is_done() and run.reward_choice.chosen == 1 and not get_tree().paused, "ikinci sunakta E: eşya doğrudan alındı, menü yok")
 	check(p.inventory.owned_count(b.id) == 1 and p.inventory.owned_count(a.id) == 0, "alınan eşya sende")
 	check(GameState.umbra_has(a.id) and not GameState.umbra_has(b.id), "seçilmeyen eşya Gölge'nin envanterine gitti")
 	var told_take := false
@@ -6286,13 +6293,13 @@ func _test_reward_flow() -> void:
 			line += str(part[0])
 		if line.contains("ALINDI") and line.contains(b.upper_name()):
 			told_take = true
-		if line.contains("GÖLGE ALDI") and line.contains(a.upper_name()):
+		if line.contains("GÖLGE ALDI"):
 			told_umbra = true
-	check(told_take and told_umbra, "duyuru: ALINDI ve GÖLGE ALDI")
+	check(told_take and not told_umbra, "duyuru: ALINDI var, 'GÖLGE ALDI' yok (süpriz kalsın)")
 	await _frames(int(FloorExit.OPEN_TIME * 60.0) + 12)
 	check(boss_room.floor_exit.is_open() and not boss_room.hold_exit, "ödül seçilince kat geçidi açıldı")
 	p.interacted.emit()
-	check(not menu.is_open, "seçilmiş sunak yeniden menü açmaz")
+	check(not menu.is_open and run.reward_choice.chosen == 1, "seçilmiş sunak yeniden bir şey vermez")
 	# Bir sonraki kat ödülü: alınan ve Gölge'ye kalan eşyalar tekrar çıkmaz
 	var rr := RandomNumberGenerator.new()
 	rr.seed = 3
@@ -10758,8 +10765,8 @@ func _test_settings() -> void:
 
 func _test_lit_zodiac() -> void:
 	print("Burç fenerleri: yanan burç sonraki katlarda artar")
-	check(EnemyRoster.lit_name(1) == "YAY" and EnemyRoster.lit_name(12) == "BALIK" and EnemyRoster.lit_name(13) == "", "kat 1 sonu YAY feneri, kat 12 BALIK")
-	check(EnemyRoster.LIT_ORDER.size() == 12 and EnemyRoster.LIT_NAMES.size() == 12, "12 burç, 12 fener")
+	check(EnemyRoster.lit_name(1) == "YAY" and EnemyRoster.lit_name(2) == "AKREP" and EnemyRoster.lit_name(12) == "GÖLGE" and EnemyRoster.lit_name(13) == "", "kat 1 sonu YAY, kat 2 AKREP, 12. fener GÖLGE")
+	check(EnemyRoster.LIT_ORDER.size() == 11 and EnemyRoster.LIT_NAMES.size() == 12 and not EnemyRoster.LIT_ORDER.has(EnemyRoster.TAURUS), "11 burç + Gölge = 12 fener; Boğa fenersiz")
 	check(EnemyRoster.lit_before(1).is_empty() and EnemyRoster.lit_before(2).size() == 1 and EnemyRoster.lit_before(12).size() == 11, "kata girerken önceki fenerler yanık")
 	var r := RandomNumberGenerator.new()
 	r.seed = 5
@@ -10773,6 +10780,11 @@ func _test_lit_zodiac() -> void:
 	for sc in w2:
 		if sc == EnemyRoster.SAGITTA:
 			sag += 1
+	var only_ok := true
+	for sc in w2:
+		if sc != EnemyRoster.TAURUS and sc != EnemyRoster.SAGITTA:
+			only_ok = false
+	check(only_ok, "kat 2: yalnız Boğa ve Yay (Akrep'in feneri henüz yanmadı)")
 	check(sag == EnemyRoster.lit_copies(0, 2) and w2.size() == 6, "kat 2: Yay garanti (%d tane), dalga boyu aynı" % sag)
 	check(EnemyRoster.lit_copies(0, 8) > EnemyRoster.lit_copies(0, 2) or EnemyRoster.lit_copies(0, 8) == EnemyRoster.LIT_MAX_EACH, "Yay zamanla çoğalır")
 	var w9: Array = []
@@ -10786,4 +10798,4 @@ func _test_lit_zodiac() -> void:
 		if sc == EnemyRoster.SCORPIUS:
 			scorp += 1
 	check(scorp >= 2 and kinds.size() >= 4 and w9.size() == 10, "kat 9: birden çok yanık burç karışık, Akrep silinmedi (%d tür)" % kinds.size())
-	check(RunController.boss_waves(12)[0].size() == 13 and RunController.boss_waves(5)[0].size() == 1, "final: Gölge + 12 burç; diğer katlar yalnız Gölge")
+	check(RunController.boss_waves(12)[0].size() == 14 and RunController.boss_waves(5)[0].size() == 1, "final: Gölge + tüm yaratıklar (14); diğer katlar yalnız Gölge")

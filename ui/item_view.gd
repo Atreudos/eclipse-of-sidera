@@ -91,13 +91,6 @@ static func draw_detail(ci: CanvasItem, rect: Rect2, item: ItemData, empty_text:
 	for line in GameFont.wrap(item.description, 17, w):
 		GameFont.draw_left(ci, line, Vector2(x, y), 17, GameFont.WHITE)
 		y += 23.0
-	if item.shadow_text != "":
-		y += 12.0
-		GameFont.draw_left(ci, "GÖLGE ALIRSA", Vector2(x, y), 15, SHADOW)
-		y += 22.0
-		for line in GameFont.wrap(item.shadow_text, 16, w):
-			GameFont.draw_left(ci, line, Vector2(x, y), 16, Color(SHADOW, 0.92))
-			y += 22.0
 	if not item.tags.is_empty():
 		y += 14.0
 		GameFont.draw_left(ci, "ETİKET  " + "  ".join(item.tags), Vector2(x, y), 14, DIM)

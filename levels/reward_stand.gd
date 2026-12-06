@@ -8,9 +8,13 @@ extends Node2D
 ## `altar_dim`, `fx_umbra_grab` çizimleri gelince onlar kullanılır.
 
 signal requested(stand: RewardStand)
+## Oyuncu yanındaki sunaktaki eşyayı doğrudan aldı (menü yok).
+signal picked(stand: RewardStand, index: int)
 
 const RANGE_X := 330.0
 const RANGE_Y := 170.0
+## Bir sunağı almak için ona en çok bu kadar yakın durulur (px).
+const NEAR_X := 105.0
 ## İki sunağın merkezleri arası.
 const SPACING := 250.0
 ## Sunak çizim kutusu (128x128, ayak noktası alt orta).
@@ -65,6 +69,20 @@ func altar_x(i: int) -> float:
 	return (float(i) - float(n - 1) * 0.5) * SPACING
 
 
+## Oyuncuya en yakın sunağın sırası (yeterince yakın değilse -1).
+func near_index() -> int:
+	if choice == null or _player == null or not is_instance_valid(_player):
+		return -1
+	var best := -1
+	var best_d := NEAR_X
+	for i in choice.size():
+		var d := absf(_player.global_position.x - (global_position.x + altar_x(i)))
+		if d <= best_d:
+			best_d = d
+			best = i
+	return best
+
+
 func is_risen() -> bool:
 	return _t >= RISE_TIME
 
@@ -77,7 +95,9 @@ func _hook_player() -> void:
 
 func _on_interacted() -> void:
 	if in_range and is_risen() and choice != null and not choice.is_done() and ItemView.active_menu == null and _player != null and not _player.dead:
-		requested.emit(self)
+		var i := near_index()
+		if i >= 0:
+			picked.emit(self, i)
 
 
 func _on_taken(_item: ItemData, _left: Array) -> void:
@@ -109,9 +129,10 @@ func _draw() -> void:
 	for i in choice.size():
 		_draw_altar(i, altar_x(i), rise_k)
 	if in_range and is_risen() and not choice.is_done():
-		var pulse := 0.7 + 0.3 * sin(_t * 6.0)
-		GameFont.draw_runs_centered(self, [["E", GameFont.YELLOW], ["  EŞYA SEÇ", GameFont.WHITE]], Vector2(0.0, -296.0), 24, pulse)
-		GameFont.draw_centered(self, "BİRİNİ ALIRSAN DİĞERİ GÖLGE'NİN OLUR", Vector2(0.0, -270.0), 15, Color(SHADOW, 0.9), false)
+		var ni := near_index()
+		if ni >= 0:
+			var pulse := 0.7 + 0.3 * sin(_t * 6.0)
+			GameFont.draw_runs_centered(self, [["E", GameFont.YELLOW], ["  AL", GameFont.WHITE]], Vector2(altar_x(ni), -296.0), 24, pulse)
 
 
 ## Sunaklar yükselirken yukarıdan inen ışık sütunu (önce parlak, sonra söner).
@@ -183,16 +204,13 @@ func _draw_taken_burst(cell: Rect2) -> void:
 ## Seçilmeyen sunakta: eşya aşağı batıp morlaşır ve Gölge alır (çizim varsa Gölge'nin eli).
 func _draw_shadow_grab(item: ItemData, cell: Rect2, x: float) -> void:
 	var k := clampf(_since / DIM_TIME, 0.0, 1.0)
-	var label_pos := Vector2(x, cell.position.y - 14.0)
 	if Art.draw(self, "fx_umbra_grab", Rect2(x - 128.0, -ALTAR.y - 190.0, 256.0, 256.0), _since):
-		GameFont.draw_centered(self, "GÖLGE'NİN", label_pos, 16, Color(SHADOW, 0.9), false)
 		return
 	if k < 1.0:
 		var sunk := Rect2(cell.position + Vector2(0.0, 46.0 * k), cell.size)
 		ItemView.draw_cell(self, sunk, item, 1, false, _t)
 		draw_rect(sunk, Color(0.28, 0.12, 0.45, 0.25 + 0.7 * k))
 		draw_circle(sunk.get_center(), CELL * (0.9 + 0.5 * k), Color(SHADOW, 0.12 * (1.0 - k)))
-	GameFont.draw_centered(self, "GÖLGE'NİN", label_pos, 16, Color(SHADOW, 0.9), false)
 
 
 ## Yer tutucu sunak: taş kaide, üstte levha ve rün çizgisi. Nadirlik rengi kenarda görünür.
