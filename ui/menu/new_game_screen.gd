@@ -135,7 +135,7 @@ func on_click(pos: Vector2) -> void:
 
 
 func draw(ci: CanvasItem, t: float) -> void:
-	GameFont.draw_centered(ci, "YENİ OYUN", Vector2(640.0, 60.0), 54, MenuUi.GOLD)
+	MenuStyle.draw_centered(ci, "Yeni Oyun", Vector2(640.0, 60.0), 54, MenuUi.GOLD)
 	GameFont.draw_centered(ci, "KAYIT %d" % (slot_index + 1), Vector2(640.0, 114.0), 20, MenuUi.DIM)
 	if step == 0:
 		_draw_name(ci, t)

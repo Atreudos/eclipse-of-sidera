@@ -131,6 +131,9 @@ func _on_damage_dealt(target: Node, amount: int, source: Node) -> void:
 	if t == null or t == player or t.faction != "enemy":
 		return
 	register_hit(t, amount)
+	if is_combo():
+		# Kombo uzadıkça sarsıntı büyür (üst sınırlı).
+		EventBus.screen_shake.emit(minf(2.0 + 0.6 * float(events() - COMBO_MIN_EVENTS), 8.0), 0.16)
 
 
 func _on_parry_success(actor: Node, hitbox: Node) -> void:

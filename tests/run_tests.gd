@@ -5388,7 +5388,9 @@ func _test_menu_flow() -> void:
 	var m := _new_menu()
 	await _frames(2)
 	var title := m.top() as TitleScreen
-	check(title != null and title.list.count() == 3 and title.list.current_id() == "play", "başlık: 3 seçenek, imleç OYNA'da")
+	check(title != null and title.list.count() == 4 and title.list.current_id() == "play", "başlık: 4 seçenek, imleç BAŞLA'da")
+	m.press("down")
+	check(title.list.current_id() == "settings" and not title.list.current_enabled(), "aşağı: AYARLAR (yakında, kapalı)")
 	m.press("down")
 	check(title.list.current_id() == "credits", "aşağı: KREDİLER")
 	m.press("down")
@@ -5414,7 +5416,7 @@ func _test_menu_flow() -> void:
 	m.press("back")
 	check(m.top_id() == "title", "geri: başlığa dönüldü")
 	# Fare
-	var r_quit := title.list.rect_of(2)
+	var r_quit := title.list.rect_of(3)
 	m.hover_at(r_quit.get_center())
 	check(title.list.current_id() == "quit", "fare üstüne gelince seçer")
 	m.click_at(Vector2(4.0, 4.0))
@@ -6758,7 +6760,7 @@ func _test_menu_scene_change_input() -> void:
 
 func _test_menu_scene() -> void:
 	await _new_world("Menü: ana sahne ve oturum temizliği")
-	check(str(ProjectSettings.get_setting("application/run/main_scene")) == SceneRouter.MENU, "oyun ana menüyle açılır (main_scene)")
+	check(str(ProjectSettings.get_setting("application/run/main_scene")) == "res://ui/menu/splash.tscn", "oyun açılış ekranıyla başlar (main_scene), sonra ana menü")
 	check(ResourceLoader.exists(SceneRouter.MENU) and ResourceLoader.exists(SceneRouter.RUN), "menü ve koşu sahneleri var")
 	GameState.begin_session(SaveSlot.create(0, "X", Difficulty.Level.HARD), GameMode.Kind.NORMAL)
 	GameState.resume_run = {"seed": 1}

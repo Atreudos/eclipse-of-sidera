@@ -23,6 +23,20 @@ const DIFFICULTY_COLORS := [
 const MODE_COLORS := [Color(1.0, 0.84, 0.2), Color(0.8, 0.6, 1.0)]
 
 
+## Menü ritmi: dakikada 70 vuruş.
+const BPM := 70.0
+
+
+## Vuruş fazı 0..1 (her vuruşta 0'dan başlar).
+static func beat_phase(t: float) -> float:
+	return fposmod(t * BPM / 60.0, 1.0)
+
+
+## Vuruş darbesi: vuruş anında 1, hızla söner (0..1).
+static func beat_pulse(t: float) -> float:
+	return exp(-beat_phase(t) * 5.5)
+
+
 static func difficulty_color(level: int) -> Color:
 	return DIFFICULTY_COLORS[Difficulty.clamp_level(level)]
 

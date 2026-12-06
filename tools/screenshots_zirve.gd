@@ -46,17 +46,31 @@ func _goto(index: int) -> void:
 	run._enter_room(index, true, false)
 
 
+func _side(kind: String, floor_n: int, npc_id: String, x_left: float) -> SideRoom:
+	var sr := SideRoom.new()
+	run.add_child(sr)
+	sr.build(x_left, floor_n, npc_id, RandomNumberGenerator.new(), kind)
+	run.camera.set_bounds(sr.camera_rect(), true)
+	run.ambient.fade_to(AmbientLight.HOUSE if kind == "finale" else AmbientLight.for_theme(FloorPlan.theme_index(floor_n)).lightened(0.1), true)
+	return sr
+
+
 func _run() -> void:
 	run.player.stats.set_base("max_health", 99.0)
 	run.player.health = 99
 	await _frames(20)
-	var list := [[2, 4], [4, 4], [6, 4], [8, 4], [10, 4], [11, 4]]
-	for s in list:
-		_goto(FloorPlan.index_of(s[0], s[1]))
-		run._set_ambient(run.current_room(), true)
+	_goto(FloorPlan.index_of(3, 1))
+	var cfg := [["npc", 3, "keman", -9000.0, 0.0], ["treasure", 6, "", -9000.0, 0.0], ["key", 9, "", -9000.0, 800.0], ["finale", 12, "", -9000.0, 600.0], ["finale", 12, "", -9000.0, 1700.0], ["finale", 12, "", -9000.0, 3000.0]]
+	var cur: SideRoom = null
+	var n := 0
+	for c in cfg:
+		if cur == null or cur.kind != c[0]:
+			if cur != null:
+				cur.queue_free()
+			cur = _side(c[0], c[1], c[2], c[3])
+		run.player.global_position = Vector2(cur.rect.position.x + 300.0 + c[4], 600.0)
+		run.player.velocity = Vector2.ZERO
 		await _frames(50)
-		var room := run.current_room()
-		run.player.global_position = Vector2(room.rect.position.x + 900.0, 600.0)
-		await _frames(20)
-		await _shot("i_kat%d_o%d" % [s[0], s[1]])
+		await _shot("y_%s_%d" % [c[0], n])
+		n += 1
 	get_tree().quit()

@@ -27,6 +27,7 @@ var _msg := ""
 var _msg_good := true
 var _msg_t := 0.0
 var _eclipse := Vector3.ZERO
+var _panel_k := 0.0
 var _stars: Array[Dictionary] = []
 var _stick := {}
 var _layer: Control = null
@@ -297,6 +298,7 @@ func _process(delta: float) -> void:
 		top().on_tick(dt)
 		var target := top().eclipse()
 		_eclipse = _eclipse.lerp(target, 1.0 - exp(-5.0 * dt))
+		_panel_k = move_toward(_panel_k, 1.0 if top().split_panel() else 0.0, dt * 2.2)
 	if _layer != null:
 		_layer.modulate.a = minf(_layer.modulate.a + dt / FADE_TIME, 1.0)
 		_layer.queue_redraw()
@@ -322,10 +324,45 @@ func _draw() -> void:
 		Art.draw(self, "ui_menu_bg_far", full, _t, Color.WHITE, true)
 		Art.draw(self, "ui_menu_bg_mid", full, _t, Color.WHITE, true)
 	else:
-		_draw_stars()
-		_draw_eclipse()
+		MenuStyle.draw_bg(self, _t, W, H)
+		MenuStyle.draw_panel(self, _t, W, H, _panel_k * _panel_k * (3.0 - 2.0 * _panel_k))
 	if has_art:
 		Art.draw(self, "ui_menu_bg_near", full, _t, Color.WHITE, true)
+
+
+func _draw_beat_bg() -> void:
+	var tile := 80.0
+	var cols := int(W / tile) + 1
+	var rows := int(H / tile) + 1
+	var ph := MenuUi.beat_phase(_t)
+	var pulse := MenuUi.beat_pulse(_t)
+	var beat_no := int(_t * MenuUi.BPM / 60.0)
+	var scroll := fposmod(_t * 14.0, tile * 2.0)
+	for j in rows:
+		var gy := float(j) / float(rows - 1)
+		for i in cols:
+			var chk := (i + j) % 2
+			# Aşağı doğru mor → kızıl gradyan
+			var base := Color(0.07, 0.05, 0.14).lerp(Color(0.2, 0.06, 0.2), gy * gy)
+			if chk == 1:
+				base = base.lightened(0.06)
+			# Köşeden yayılan vuruş dalgası
+			var d := float(i + j) * 0.5
+			var wave := clampf(1.0 - absf(fposmod(d - ph * 7.0, 7.0) - 0.5) * 0.9, 0.0, 1.0)
+			var lit := pulse * 0.35 * (0.4 + 0.6 * wave) + wave * 0.05
+			var col := base.lerp(Color(1.0, 0.45, 0.25), lit)
+			var x := float(i) * tile - scroll * 0.0
+			var inset := 3.0 + 5.0 * (1.0 - pulse) * float(chk)
+			draw_rect(Rect2(x + inset, float(j) * tile + inset, tile - inset * 2.0, tile - inset * 2.0), col)
+	# Yarım ton noktaları (sağ alt köşeden büyüyen)
+	for j in 14:
+		for i in 24:
+			var p := Vector2(float(i) * 22.0 + (11.0 if j % 2 == 1 else 0.0), H - float(j) * 22.0)
+			var k := clampf(1.0 - (p - Vector2(W, H)).length() / 760.0, 0.0, 1.0)
+			if k > 0.05:
+				draw_circle(p, 1.0 + 4.5 * k * (1.0 + 0.25 * pulse), Color(1.0, 0.5, 0.3, 0.10 + 0.05 * pulse))
+	# Vuruşta kısa beyaz parlama
+	draw_rect(Rect2(0.0, 0.0, W, H), Color(1, 1, 1, 0.03 * pulse * float(1 + beat_no % 2)))
 
 
 func _draw_stars() -> void:
@@ -337,6 +374,25 @@ func _draw_stars() -> void:
 		var a := 0.18 + 0.6 * depth * (0.45 + 0.55 * twinkle)
 		var sz: float = s["size"]
 		draw_rect(Rect2(x, y, sz, sz), Color(0.82, 0.86, 1.0, a))
+
+
+## Zaman zaman kayan yıldız (sol üstten sağ alta).
+func _draw_shooting_stars() -> void:
+	var period := 5.5
+	var ph := fposmod(_t, period)
+	if ph > 0.9:
+		return
+	var idx := int(_t / period)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = idx * 977 + 13
+	var start := Vector2(rng.randf_range(80.0, 900.0), rng.randf_range(20.0, 260.0))
+	var dir := Vector2(1.0, 0.45).normalized()
+	var k := ph / 0.9
+	var head := start + dir * (k * 520.0)
+	var a := sin(k * PI)
+	for i in 14:
+		var f := float(i) / 14.0
+		draw_circle(head - dir * f * 120.0, 2.6 * (1.0 - f), Color(0.9, 0.93, 1.0, 0.7 * a * (1.0 - f)))
 
 
 ## Tutulma: altın parıltı, ışınlar, altın disk ve üstüne hafif kaymış kara disk (kenarda ince bir hilal görünür).

@@ -81,7 +81,7 @@ func draw(ci: CanvasItem, t: float) -> void:
 	ci.draw_rect(Rect2(0.0, 0.0, MainMenu.W, MainMenu.H), Color(0.0, 0.0, 0.02, 0.5))
 	MenuUi.panel(ci, PANEL, "ui_confirm_panel")
 	var accent := MenuUi.BAD if danger else MenuUi.GOLD
-	MenuUi.fit_centered(ci, title_text, Vector2(PANEL.get_center().x, PANEL.position.y + 56.0), 44, PANEL.size.x - 80.0, accent)
+	MenuStyle.fit_centered(ci, title_text, Vector2(PANEL.get_center().x, PANEL.position.y + 56.0), 44, PANEL.size.x - 80.0, accent)
 	var y := PANEL.position.y + 118.0
 	for raw in lines:
 		for line in GameFont.wrap(str(raw), 22, PANEL.size.x - 100.0):

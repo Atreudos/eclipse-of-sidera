@@ -63,5 +63,10 @@ func hint() -> String:
 	return ""
 
 
+## Sağda tırtıklı yan panel (başlık ekranı) gösterilsin mi?
+func split_panel() -> bool:
+	return false
+
+
 func eclipse() -> Vector3:
 	return ECLIPSE_SIDE

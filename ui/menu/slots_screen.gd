@@ -114,7 +114,7 @@ func on_click(pos: Vector2) -> void:
 
 
 func draw(ci: CanvasItem, t: float) -> void:
-	GameFont.draw_centered(ci, "KAYIT SEÇ", Vector2(640.0, 60.0), 54, MenuUi.GOLD)
+	MenuStyle.draw_centered(ci, "Kayıt Seç", Vector2(640.0, 60.0), 54, MenuUi.GOLD)
 	for i in slots.size():
 		_draw_card(ci, i, t)
 	var below := card_rect(slots.size() - 1).end.y + 44.0

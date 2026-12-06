@@ -62,6 +62,7 @@ func close(sealed: bool = true) -> void:
 	is_open = false
 	_shape.set_deferred("disabled", false)
 	_was_closing = true
+	EventBus.screen_shake.emit(3.5, 0.35)  # kapanma gümbürtüsü başlar
 	closed.emit()
 
 
@@ -84,7 +85,7 @@ func _process(delta: float) -> void:
 		# Levha yere çakıldı.
 		_was_closing = false
 		Sfx.play("door_slam", 0.0, 1.0, 0.04)
-		EventBus.screen_shake.emit(8.0, 0.28)
+		EventBus.screen_shake.emit(12.0, 0.4)
 		EventBus.camera_kick.emit(Vector2(0.0, 1.0), 6.0)
 		RingFx.spawn(get_parent(), global_position + Vector2(0.0, HEIGHT - 6.0), Color(1, 1, 1, 0.5), 8.0, 70.0, 0.25)
 	queue_redraw()
