@@ -26,7 +26,7 @@ func on_enter() -> void:
 	list.row_size = Vector2(400.0, 84.0)
 	list.font_size = 52
 	list.add("play", "Başla")
-	list.add("settings", "Ayarlar", false, "YAKINDA")
+	list.add("settings", "Ayarlar")
 	list.add("credits", "Krediler")
 	list.add("quit", "Çıkış")
 

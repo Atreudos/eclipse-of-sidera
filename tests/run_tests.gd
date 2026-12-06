@@ -150,6 +150,7 @@ func _run_all() -> void:
 		"menu_kayit_menusu": _test_menu_slot_menu,
 		"menu_duraklat": _test_menu_pause,
 		"menu_sahne": _test_menu_scene,
+		"ayarlar": _test_settings,
 		"menu_sahne_degisimi": _test_menu_scene_change_input,
 		"kat_plani": _test_floor_plan,
 		"dukkan_raf": _test_shop_stock,
@@ -5390,7 +5391,7 @@ func _test_menu_flow() -> void:
 	var title := m.top() as TitleScreen
 	check(title != null and title.list.count() == 4 and title.list.current_id() == "play", "başlık: 4 seçenek, imleç BAŞLA'da")
 	m.press("down")
-	check(title.list.current_id() == "settings" and not title.list.current_enabled(), "aşağı: AYARLAR (yakında, kapalı)")
+	check(title.list.current_id() == "settings" and title.list.current_enabled(), "aşağı: AYARLAR")
 	m.press("down")
 	check(title.list.current_id() == "credits", "aşağı: KREDİLER")
 	m.press("down")
@@ -10721,3 +10722,34 @@ func _test_art_hooks() -> void:
 	Art.reset()
 	check(not Art.has("fx_hit_spark"), "Art.reset geçici dokuları temizler")
 	p.queue_free()
+
+
+func _test_settings() -> void:
+	print("Ayarlar: ekran, değerler, kayıt")
+	GameSettings.path = "user://test_settings.cfg"
+	var old_v := GameSettings.volume
+	var old_s := GameSettings.shake
+	GameSettings.volume = 8
+	GameSettings.shake = 2
+	var m := MainMenu.new()
+	add_child(m)
+	m.push(SettingsScreen.new())
+	var sc := m.top() as SettingsScreen
+	check(sc != null and sc.screen_id() == "settings", "ayarlar ekranı açıldı")
+	m.press("left")
+	check(GameSettings.volume == 7, "sol: ses azaldı")
+	m.press("down")
+	m.press("right")
+	check(GameSettings.shake == 0 and GameSettings.shake_mult() == 0.0, "sarsıntı: NORMAL -> KAPALI (döngü)")
+	check(GameSettings.volume_db() < 0.0 and GameSettings.volume_db() > -80.0, "ses dB hesabı")
+	GameSettings.volume = 0
+	check(GameSettings.volume_db() <= -80.0, "ses 0: sessiz")
+	GameSettings.load_settings()
+	check(GameSettings.volume == 7 and GameSettings.shake == 0, "ayarlar dosyadan geri yüklenir")
+	m.press("back")
+	check(m.top_id() != "settings", "esc ayarlardan çıkar")
+	GameSettings.volume = old_v
+	GameSettings.shake = old_s
+	GameSettings.path = GameSettings.PATH
+	GameSettings.apply()
+	m.queue_free()

@@ -118,6 +118,9 @@ func _ready() -> void:
 
 
 func _on_shake(strength: float, duration: float) -> void:
+	strength *= GameSettings.shake_mult()
+	if strength <= 0.0:
+		return
 	var t := sqrt(clampf(strength / max_offset, 0.0, 1.0))
 	if t >= trauma:
 		trauma = t

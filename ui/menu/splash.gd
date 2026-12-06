@@ -24,6 +24,7 @@ var _stars: Array[Dictionary] = []
 
 
 func _ready() -> void:
+	GameSettings.load_and_apply()
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
