@@ -181,6 +181,125 @@ static func _build() -> void:
 		"id": "cosmic_star_soup", "name": "Kozmik Yıldız Çorbası", "slot": S.FOOD, "rarity": R.RARE, "price": 24, "umbra": false, "heal_all": true,
 		"desc": "Canı tamamen doldurur. Canına sığmayan kısım bağışıklık kalbi olur.",
 	})
+	# ------------------------------------------------------------ YENİ EŞYALAR (yalnız sayısal etki)
+	_add({
+		"id": "spring_sandals", "name": "Yaylı Sandaletler", "slot": S.FEET, "tags": ["HAREKET"], "rarity": R.COMMON, "price": 30,
+		"desc": "Zıplaman %12 daha yüksek.",
+		"mods": [["jump_velocity", 0.0, 1.12]],
+	})
+	_add({
+		"id": "dancer_shoes", "name": "Dansçı Pabuçları", "slot": S.FEET, "tags": ["DASH", "RITIM"], "rarity": R.RARE, "price": 55,
+		"desc": "Dash şarjın %25 daha hızlı dolar.",
+		"mods": [["dash_recharge", 0.0, 0.75]],
+	})
+	_add({
+		"id": "cloud_slippers", "name": "Bulut Terlikler", "slot": S.FEET, "tags": ["HAREKET"], "rarity": R.EPIC, "price": 100,
+		"desc": "Havada bir kez daha zıplayabilirsin.",
+		"mods": [["air_jumps", 1.0, 1.0]],
+	})
+	_add({
+		"id": "lucky_knucklebone", "name": "Şans Kemiği", "slot": S.CHARM, "tags": ["SAVUNMA"], "rarity": R.COMMON, "price": 30,
+		"desc": "Hasar yedikten sonra %30 daha uzun dokunulmaz kalırsın.",
+		"mods": [["hurt_iframes", 0.0, 1.3]],
+	})
+	_add({
+		"id": "ember_pendant", "name": "Köz Kolye", "slot": S.CHARM, "tags": ["ALEV"], "rarity": R.RARE, "price": 55,
+		"desc": "Verdiğin hasar %20 artar.",
+		"mods": [["attack_damage", 0.0, 1.2]],
+	})
+	_add({
+		"id": "frost_charm", "name": "Don Tılsımı", "slot": S.CHARM, "tags": ["BUZ", "PARRY"], "rarity": R.COMMON, "price": 32,
+		"desc": "Parry pencereni 0.04 saniye genişletir.",
+		"mods": [["parry_window", 0.04, 1.0]],
+	})
+	_add({
+		"id": "heart_locket", "name": "Kalp Madalyonu", "slot": S.CHARM, "tags": ["CAN"], "rarity": R.RARE, "price": 60,
+		"desc": "En çok canın +1.",
+		"mods": [["max_health", 1.0, 1.0]],
+	})
+	_add({
+		"id": "metronome_charm", "name": "Metronom Tılsımı", "slot": S.CHARM, "tags": ["RITIM"], "rarity": R.RARE, "price": 50,
+		"desc": "Ritim %20 daha hızlı dolar.",
+		"mods": [["rhythm_gain", 0.0, 1.2]],
+	})
+	_add({
+		"id": "reflex_bead", "name": "Refleks Boncuğu", "slot": S.CHARM, "tags": ["PARRY"], "rarity": R.RARE, "price": 55,
+		"desc": "Refleksin %25 artar: parry penceren genişler.",
+		"mods": [["reflex", 0.0, 1.25]],
+	})
+	_add({
+		"id": "cursed_idol", "name": "Lanetli Put", "slot": S.CHARM, "tags": ["KARMA"], "rarity": R.CURSED, "price": 45,
+		"desc": "Hasarın %50 artar ama aldığın hasar %25 artar.",
+		"mods": [["attack_damage", 0.0, 1.5], ["damage_taken", 0.0, 1.25]],
+	})
+	_add({
+		"id": "glass_fang", "name": "Cam Diş", "slot": S.CHARM, "tags": ["KARMA", "ALEV"], "rarity": R.CURSED, "price": 40,
+		"desc": "Hasarın %35 artar ama en çok canın 1 azalır.",
+		"mods": [["attack_damage", 0.0, 1.35], ["max_health", -1.0, 1.0]],
+	})
+	_add({
+		"id": "scholar_cap", "name": "Âlim Kep", "slot": S.HEAD, "tags": ["PARRY"], "rarity": R.COMMON, "price": 35,
+		"desc": "Parry sonrası güçlü vuruş süren 0.5 saniye uzar.",
+		"mods": [["empower_time", 0.5, 1.0]],
+	})
+	_add({
+		"id": "crown_of_embers", "name": "Köz Tacı", "slot": S.HEAD, "tags": ["ALEV", "PARRY"], "rarity": R.EPIC, "price": 110,
+		"desc": "Hasarın %25, parry sonrası güçlü vuruşun %25 artar.",
+		"mods": [["attack_damage", 0.0, 1.25], ["empower_mult", 0.0, 1.25]],
+	})
+	_add({
+		"id": "eagle_visor", "name": "Kartal Siperliği", "slot": S.HEAD, "tags": ["PARRY"], "rarity": R.RARE, "price": 55,
+		"desc": "Parry alanın 14 piksel genişler.",
+		"mods": [["parry_zone_radius", 14.0, 1.0]],
+	})
+	_add({
+		"id": "leather_vest", "name": "Deri Yelek", "slot": S.ARMOR, "tags": ["SAVUNMA"], "rarity": R.COMMON, "price": 35,
+		"desc": "Aldığın hasarı %10 azaltır.",
+		"mods": [["damage_taken", 0.0, 0.9]],
+	})
+	_add({
+		"id": "tower_plate", "name": "Kule Zırhı", "slot": S.ARMOR, "tags": ["SAVUNMA", "CAN"], "rarity": R.RARE, "price": 70,
+		"desc": "En çok canın +1 ama %8 yavaşsın.",
+		"mods": [["max_health", 1.0, 1.0], ["move_speed", 0.0, 0.92]],
+	})
+	_add({
+		"id": "shadow_cloak", "name": "Gölge Pelerini", "slot": S.ARMOR, "tags": ["DASH", "SAVUNMA"], "rarity": R.EPIC, "price": 105,
+		"desc": "Hasar sonrası dokunulmazlığın %50 uzar, dash'in biraz daha uzun korur.",
+		"mods": [["hurt_iframes", 0.0, 1.5], ["dash_iframes", 0.05, 1.0]],
+	})
+	_add({
+		"id": "pocket_clock", "name": "Cep Saati", "slot": S.POCKET, "tags": ["ZAMAN", "DASH"], "rarity": R.RARE, "price": 60,
+		"desc": "Dash şarjın %20 daha hızlı dolar.",
+		"mods": [["dash_recharge", 0.0, 0.8]],
+	})
+	_add({
+		"id": "bottled_wind", "name": "Şişedeki Rüzgâr", "slot": S.POCKET, "tags": ["HAREKET"], "rarity": R.COMMON, "price": 32,
+		"desc": "Havada daha çevik dönersin.",
+		"mods": [["air_accel", 0.0, 1.35]],
+	})
+	_add({
+		"id": "spiked_bracer", "name": "Dikenli Bileklik", "slot": S.WRIST, "tags": ["KARMA"], "rarity": R.COMMON, "price": 30,
+		"desc": "Saldırıların düşmanı %50 daha uzağa iter.",
+		"mods": [["knockback_mult", 0.0, 1.5]],
+	})
+	_add({
+		"id": "quick_cuff", "name": "Çevik Manşet", "slot": S.WRIST, "tags": ["RITIM"], "rarity": R.RARE, "price": 52,
+		"desc": "Kombo süren %30 uzar.",
+		"mods": [["combo_window", 0.0, 1.3]],
+	})
+	_add({
+		"id": "iron_wristband", "name": "Demir Bileklik", "slot": S.WRIST, "tags": ["ALEV"], "rarity": R.COMMON, "price": 34,
+		"desc": "Verdiğin hasar %10 artar.",
+		"mods": [["attack_damage", 0.0, 1.1]],
+	})
+	_add({
+		"id": "dried_figs", "name": "Kuru İncir", "slot": S.FOOD, "rarity": R.COMMON, "price": 7, "umbra": false, "heal": 1,
+		"desc": "+1 kalp iyileştirir.",
+	})
+	_add({
+		"id": "honey_jar", "name": "Bal Kavanozu", "slot": S.FOOD, "rarity": R.RARE, "price": 18, "umbra": false, "heal": 3,
+		"desc": "+3 kalp iyileştirir. Canına sığmayan kısım bağışıklık kalbi olur.",
+	})
 
 
 ## Gölge ödülü için iki farklı eşya seçer (yemekler çıkmaz). Sahip olunan ve Umbra'ya gitmiş eşyalar havuzdan çıkar;

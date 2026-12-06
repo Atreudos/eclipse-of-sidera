@@ -2384,7 +2384,7 @@ func _test_items_db() -> void:
 	print("\nEşya veritabanı")
 	const S := ItemData.Slot
 	var all := ItemDB.all()
-	check(all.size() == 15, "12 donanım + 3 yemek = 15 eşya (%d)" % all.size())
+	check(all.size() == 39, "34 donanım + 5 yemek = 39 eşya (%d)" % all.size())
 	var seen := {}
 	var fields_ok := true
 	var price_ok := true
@@ -2441,7 +2441,7 @@ func _test_items_db() -> void:
 	for it in gear:
 		if it.is_food():
 			no_food = false
-	check(gear.size() == 12 and no_food, "donanım havuzu 12 eşya, yemek yok")
+	check(gear.size() == 34 and no_food, "donanım havuzu 34 eşya, yemek yok")
 	check(GameFont.upper("Kule Ekmeği") == "KULE EKMEĞİ" and GameFont.upper("Satürn'ün Kum Saati") == "SATÜRN'ÜN KUM SAATİ", "Türkçe büyük harf (i -> İ)")
 	# Ödül çifti
 	var r1 := RandomNumberGenerator.new()
@@ -4170,8 +4170,8 @@ func _test_dev_menu() -> void:
 	dm._unhandled_input(_f_key(KEY_F5))
 	check(dm.is_open and dm.visible and get_tree().paused and ItemView.active_menu == dm, "F5 açtı ve oyunu durdurdu")
 	check(dm._entries.size() == ItemDB.all().size(), "menüde bütün eşyalar var (%d)" % dm._entries.size())
-	check(dm._rows.size() == dm._entries.size() + 6, "6 slot grubu başlığı (zırhta eşya yok): %d satır" % dm._rows.size())
-	check(dm._rows.size() <= dm._visible_rows(), "bütün satırlar kaydırmadan sığıyor (%d satır, %d görünür)" % [dm._rows.size(), dm._visible_rows()])
+	check(dm._rows.size() == dm._entries.size() + 7, "7 grup başlığı (6 slot + yemek): %d satır" % dm._rows.size())
+	check(dm._visible_rows() > 5, "liste görünür (%d satır, %d görünür; fazlası kaydırılır)" % [dm._rows.size(), dm._visible_rows()])
 	check(dm.selected_item() != null and dm.selected_item().slot == S.FEET, "imleç ilk gruptaki (ayak) eşyada")
 	# Gezinme
 	dm._unhandled_input(_ui_key(KEY_DOWN))
@@ -4260,7 +4260,7 @@ func _test_dev_menu() -> void:
 	check(inv.owned_count(dm._entries[2].id) == 1, "tıklama: eşya eklendi (%s)" % dm._entries[2].id)
 	dm._gui_input(_mouse_click(Vector2(DevMenu.LIST.position.x + 60.0, DevMenu.LIST.position.y + 10.0)))
 	check(dm.is_open, "başlık satırına tıklamak kapatmaz")
-	dm._list_h = DevMenu.ROW_H * 17.0  # 21 satır 17'lik pencerede: en çok 4 satır kayar
+	dm._list_h = DevMenu.ROW_H * float(dm._rows.size() - 4)  # pencere satırdan 4 eksik: en çok 4 satır kayar
 	dm._gui_input(_mouse_click(pos, MOUSE_BUTTON_WHEEL_DOWN))
 	check(dm._scroll == 2, "tekerlek aşağı: 2 satır kaydı (%d)" % dm._scroll)
 	dm._gui_input(_mouse_click(pos, MOUSE_BUTTON_WHEEL_DOWN))
@@ -6122,6 +6122,7 @@ func _test_reward_choice() -> void:
 	# Slotu dolu eşya çantada kalır
 	var boots_a := _dummy_item("bot_a", ItemData.Slot.FEET)
 	var boots_b := _dummy_item("bot_b", ItemData.Slot.FEET)
+	p.inventory.clear_all()
 	var c4 := RewardChoice.new()
 	c4.items = [boots_a, boots_b]
 	check(c4.take(p, 0) == "" and p.inventory.count("bot_a") == 1, "ayak slotu boşken eşya takıldı")
