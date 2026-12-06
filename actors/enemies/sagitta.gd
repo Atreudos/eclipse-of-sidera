@@ -4,15 +4,15 @@ extends EnemyBase
 
 const PROJECTILE := preload("res://combat/projectile.tscn")
 
-@export var fire_interval := 1.9
-@export var telegraph_time := 0.45
-@export var projectile_speed := 360.0
+@export var fire_interval := 1.2
+@export var telegraph_time := 0.4
+@export var projectile_speed := 400.0
 ## Her N. mermi altın (parry'lenebilir) olur, diğerleri kırmızıdır (0 = hiç altın yok).
 @export var gold_every := 3
 
 ## Zorluk/tur ayarının inemeyeceği alt sınırlar (sn).
 const TELEGRAPH_FLOOR := 0.3
-const FIRE_INTERVAL_FLOOR := 0.9
+const FIRE_INTERVAL_FLOOR := 0.55
 ## Mesafe ayarı (px/sn ve px): yaklaş, uzaklaş, durma bölgesi.
 const APPROACH_SPEED := 70.0
 const RETREAT_SPEED := 85.0
@@ -35,7 +35,7 @@ func anim_folder() -> String:
 
 func _ready() -> void:
 	super._ready()
-	_timer = tuning.wait(randf_range(0.7, 1.4))
+	_timer = tuning.wait(randf_range(0.5, 1.0))
 	EventBus.parry_failed.connect(_on_player_parry_failed)
 
 

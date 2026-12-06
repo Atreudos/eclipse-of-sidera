@@ -51,7 +51,7 @@ const UMBRA_ANIM_SPEC := {
 
 @export var walk_speed := 150.0
 ## Hamleler arası temel bekleme (sn); kat ve zorlukla kısalır.
-@export var base_wait := 1.5
+@export var base_wait := 1.2
 
 # ---- sayılar
 const INTRO_WAIT := 1.3
@@ -388,8 +388,9 @@ func _spot_free(pos: Vector2) -> bool:
 ## Oyuncuya doğru nişan (isteğe bağlı önden). Birim vektör.
 func _aim_at(origin: Vector2, speed: float) -> Vector2:
 	var tp := target.global_position + Vector2(0.0, -6.0)
-	if tuning.lead > 0.0:
-		tp += target.velocity * (origin.distance_to(tp) / maxf(speed, 1.0)) * tuning.lead
+	# Gölge her zaman önden hedefler (en az %60).
+	var lead := maxf(tuning.lead, 0.6)
+	tp += target.velocity * (origin.distance_to(tp) / maxf(speed, 1.0)) * lead
 	return (tp - origin).normalized()
 
 

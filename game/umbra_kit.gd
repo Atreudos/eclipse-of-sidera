@@ -124,12 +124,12 @@ static func hp_for(floor_no: int, base_hp: int) -> int:
 
 
 static func speed_mult(floor_no: int) -> float:
-	return 1.0 + 0.012 * float(clamp_floor(floor_no) - 1)
+	return 1.0 + 0.016 * float(clamp_floor(floor_no) - 1)
 
 
-## Hamleler arası bekleme çarpanı: 1. katta 1.0, 18. katta 0.55.
+## Hamleler arası bekleme çarpanı: 1. katta 1.0, 18. katta 0.45.
 static func wait_mult(floor_no: int) -> float:
-	return lerpf(1.0, 0.55, float(clamp_floor(floor_no) - 1) / float(FLOOR_COUNT - 1))
+	return lerpf(1.0, 0.45, float(clamp_floor(floor_no) - 1) / float(FLOOR_COUNT - 1))
 
 
 ## Kırmızı (parry'lenemez) saldırı payına eklenen: 0 -> 0.15.
@@ -198,12 +198,12 @@ static func weight(m: int, ctx: Dictionary) -> float:
 	match m:
 		Move.KNIFE:
 			if near:
-				w = 10.0
+				w = 12.0
 			elif dx <= 340.0 and level:
 				w = 4.0
 		Move.COMBO:
 			if near:
-				w = 6.0 + (3.0 if phase >= 2 else 0.0)
+				w = 8.0 + (3.0 if phase >= 2 else 0.0)
 		Move.THROW:
 			if proj <= 1:
 				w = 6.0 if dx >= 170.0 else 1.5
@@ -229,7 +229,7 @@ static func weight(m: int, ctx: Dictionary) -> float:
 			if minions == 0 and hp <= 0.8:
 				w = 6.0
 		Move.BLINK:
-			w = 5.0 if dx >= 140.0 else 2.0
+			w = 6.0 if dx >= 140.0 else 2.5
 		Move.SLAM:
 			if dx >= 120.0 and dx <= 520.0:
 				w = 5.0

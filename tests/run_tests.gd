@@ -4498,7 +4498,7 @@ func _test_enemy_tuning_hooks() -> void:
 	check(is_equal_approx(t0.walk_speed, 115.0) and is_equal_approx(t0.lunge_range, 210.0) and is_equal_approx(t0.lunge_speed, 640.0), "Taurus: hız 115, menzil 210, atılma 640")
 	check(is_equal_approx(t0.telegraph_time, 0.55) and is_equal_approx(t0.recover_time, 0.85) and is_equal_approx(t0.red_chance, 0.6), "Taurus: uyarı 0.55, açık kalma 0.85, kırmızı %60")
 	var s0 := _tuned(SAGITTA, null, Vector2(500, 612)) as Sagitta
-	check(s0.max_hp == 3 and is_equal_approx(s0.fire_interval, 1.9) and is_equal_approx(s0.telegraph_time, 0.45) and is_equal_approx(s0.projectile_speed, 360.0) and s0.gold_every == 3, "Sagitta: can 3, 1.9 sn, uyarı 0.45, mermi 360, 3'te 1 altın")
+	check(s0.max_hp == 3 and is_equal_approx(s0.fire_interval, 1.2) and is_equal_approx(s0.telegraph_time, 0.4) and is_equal_approx(s0.projectile_speed, 400.0) and s0.gold_every == 3, "Sagitta: can 3, 1.2 sn, uyarı 0.4, mermi 400, 3'te 1 altın")
 	var c0 := _tuned(SCORPIUS, null, Vector2(700, 612)) as Scorpius
 	check(c0.max_hp == 3 and is_equal_approx(c0.tell_time, 0.34) and is_equal_approx(c0.stun_time, 1.5) and is_equal_approx(c0.feint_chance, 0.35) and is_equal_approx(c0.close_range, 85.0), "Scorpius: can 3, uyarı 0.34, sersem 1.5, sahte %35, yakın 85")
 	# --- IMMORTAL, tur 0
@@ -4538,7 +4538,7 @@ func _test_enemy_tuning_hooks() -> void:
 	check(tw.stun_t >= Taurus.PARRY_STUN_FLOOR - 0.0001, "en kötü bileşimde parry sersemlemesi tabanın üstünde (%.2f)" % tw.stun_t)
 	# --- Sagitta
 	var s1 := _tuned(SAGITTA, imm, Vector2(1300, 612)) as Sagitta
-	check(s1.max_hp == 5 and is_equal_approx(s1.fire_interval, 1.14) and is_equal_approx(s1.telegraph_time, 0.36) and is_equal_approx(s1.projectile_speed, 432.0), "IMMORTAL Sagitta: 5 can, 1.14 sn, uyarı 0.36, mermi 432")
+	check(s1.max_hp == 5 and is_equal_approx(s1.fire_interval, 0.72) and is_equal_approx(s1.telegraph_time, 0.32) and is_equal_approx(s1.projectile_speed, 480.0), "IMMORTAL Sagitta: 5 can, 1.14 sn, uyarı 0.32, mermi 480")
 	check(s1.gold_every >= 6 and s1.gold_every <= 10, "IMMORTAL Sagitta: altın mermi seyrek (her %d. mermi)" % s1.gold_every)
 	var s_easy := _tuned(SAGITTA, easy, Vector2(1300, 612)) as Sagitta
 	check(s_easy.gold_every == 2 and s_easy.max_hp == 2, "EASY Sagitta: her 2. mermi altın, 2 can")
@@ -4549,7 +4549,7 @@ func _test_enemy_tuning_hooks() -> void:
 	var proj_before := get_tree().get_nodes_in_group("projectiles").size()
 	s1._fire()
 	var shots := get_tree().get_nodes_in_group("projectiles")
-	check(shots.size() == proj_before + 1 and (shots[shots.size() - 1] as Projectile).damage == 1 and is_equal_approx((shots[shots.size() - 1] as Projectile).velocity.length(), 432.0), "IMMORTAL mermisi: hasar 1, hız 432")
+	check(shots.size() == proj_before + 1 and (shots[shots.size() - 1] as Projectile).damage == 1 and is_equal_approx((shots[shots.size() - 1] as Projectile).velocity.length(), 480.0), "IMMORTAL mermisi: hasar 1, hız 480")
 	# --- Scorpius
 	var c1 := _tuned(SCORPIUS, imm, Vector2(1500, 612)) as Scorpius
 	check(c1.max_hp == 5 and is_equal_approx(c1.tell_time, 0.272) and is_equal_approx(c1.stun_time, 1.05) and is_equal_approx(c1.feint_chance, 0.55), "IMMORTAL Scorpius: 5 can, uyarı 0.272, sersem 1.05, sahte %55")
@@ -7464,7 +7464,7 @@ func _test_umbra_kit() -> void:
 	check(up, "her kat daha canlı, daha hızlı, daha çok kırmızı")
 	check(down, "her kat hamleler arası bekleme kısalıyor")
 	check(is_equal_approx(UmbraKit.hp_mult(1), 1.0) and is_equal_approx(UmbraKit.wait_mult(1), 1.0) and is_equal_approx(UmbraKit.red_bonus(1), 0.0), "kat 1: can x1, bekleme x1, kırmızı +0")
-	check(is_equal_approx(UmbraKit.wait_mult(18), 0.55) and is_equal_approx(UmbraKit.red_bonus(18), 0.15), "kat 18: bekleme x0.55, kırmızı +0.15")
+	check(is_equal_approx(UmbraKit.wait_mult(18), 0.45) and is_equal_approx(UmbraKit.red_bonus(18), 0.15), "kat 18: bekleme x0.45, kırmızı +0.15")
 	check(UmbraKit.hp_for(1, 30) == 30 and UmbraKit.hp_for(18, 30) == 66, "can: kat 1 = 30, kat 18 = 66 (%d)" % UmbraKit.hp_for(18, 30))
 	check(UmbraKit.minion_count(4, false) == 2 and UmbraKit.minion_count(11, true) == 5, "minyon sayısı: kat 4'te 2, kat 11 sürüsü 5")
 	var cap_ok := true
