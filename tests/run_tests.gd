@@ -152,6 +152,7 @@ func _run_all() -> void:
 		"menu_sahne": _test_menu_scene,
 		"ayarlar": _test_settings,
 		"burc_feneri": _test_lit_zodiac,
+		"esya_bedelli": _test_item_tradeoffs,
 		"menu_sahne_degisimi": _test_menu_scene_change_input,
 		"kat_plani": _test_floor_plan,
 		"dukkan_raf": _test_shop_stock,
@@ -2384,7 +2385,7 @@ func _test_items_db() -> void:
 	print("\nEşya veritabanı")
 	const S := ItemData.Slot
 	var all := ItemDB.all()
-	check(all.size() == 39, "34 donanım + 5 yemek = 39 eşya (%d)" % all.size())
+	check(all.size() == 58, "53 donanım + 5 yemek = 58 eşya (%d)" % all.size())
 	var seen := {}
 	var fields_ok := true
 	var price_ok := true
@@ -2441,7 +2442,7 @@ func _test_items_db() -> void:
 	for it in gear:
 		if it.is_food():
 			no_food = false
-	check(gear.size() == 34 and no_food, "donanım havuzu 34 eşya, yemek yok")
+	check(gear.size() == 53 and no_food, "donanım havuzu 53 eşya, yemek yok")
 	check(GameFont.upper("Kule Ekmeği") == "KULE EKMEĞİ" and GameFont.upper("Satürn'ün Kum Saati") == "SATÜRN'ÜN KUM SAATİ", "Türkçe büyük harf (i -> İ)")
 	# Ödül çifti
 	var r1 := RandomNumberGenerator.new()
@@ -9176,7 +9177,7 @@ func _test_puzzles() -> void:
 			var ok := true
 			match k:
 				"parry": ok = (sp["lanes"] as Array).size() == 1 and int(sp["hits"]) >= 1
-				"stars", "simon": ok = int(sp["stars"]) >= 3 and int(sp["stars"]) <= 6
+				"stars", "simon": ok = int(sp["stars"]) >= 4 and int(sp["stars"]) <= 7
 				"balance": ok = (sp["lanes"] as Array).size() == 2 and bool(sp["balance"]) and float(sp["window"]) > 3.0
 				"parkur": ok = int(sp["plates"]) == (6 if f < PuzzleLogic.ORDERED_FROM_FLOOR else 7) and float(sp["plate_time"]) >= 11.0 and bool(sp["ordered"]) == (f >= PuzzleLogic.ORDERED_FROM_FLOOR)
 				"mix": ok = (sp["lanes"] as Array).size() == 1 and int(sp["stars"]) >= 4
@@ -9267,7 +9268,7 @@ func _test_puzzles() -> void:
 	# --- Yıldız sırası
 	var room2 := _puzzle_room("stars", 5, 8)
 	var lg: PuzzleLogic = room2.puzzle
-	var n_star := clampi(3 + (5 - 1) / 4, 3, 6)  # kat 5: kata göre artan yıldız sayısı
+	var n_star := clampi(4 + (5 - 1) / 3, 4, 7)  # kat 5: kata göre artan yıldız sayısı
 	check(lg.stars.size() == n_star and lg.seq.size() == n_star, "yıldız sırası: kat 5'te %d yıldız, %d adım" % [n_star, n_star])
 	var sorted_seq := lg.seq.duplicate()
 	sorted_seq.sort()
@@ -9292,7 +9293,7 @@ func _test_puzzles() -> void:
 	# --- Yıldız yankısı (büyüyen sıra)
 	var room3 := _puzzle_room("simon", 6, 4)
 	var sm: PuzzleLogic = room3.puzzle
-	check(sm.stars.size() >= 3 and sm._round == 1, "yankı: tur 1 ile başlar")
+	check(sm.stars.size() >= 4 and sm._round == 1 and bool(sm.spec.get("reverse", false)), "yankı: tur 1 ile başlar; kat 6'da TERSTEN")
 	var first := sm.seq[0]
 	var other := (first + 1) % sm.stars.size()
 	sm.stars[other].on_hit_by(sword)
@@ -9302,7 +9303,7 @@ func _test_puzzles() -> void:
 	var guard := 0
 	while not sm.is_solved and guard < 40:
 		for i in range(sm._round):
-			sm.stars[sm.seq[i]].on_hit_by(sword)
+			sm.stars[sm.seq[sm._expect_idx()]].on_hit_by(sword)
 		guard += 1
 	check(sm.is_solved, "yankı: bütün turlar tamamlanınca çözülür")
 	room3.queue_free()
@@ -9321,6 +9322,30 @@ func _test_puzzles() -> void:
 	check(lg4.is_solved, "ikisi birden yanınca çözülür")
 	room4.queue_free()
 	await _frames(2)
+	# --- Hafıza: sayılar silinir, küçükten büyüğe
+	var roomM := _puzzle_room("memory", 6, 21)
+	var mem: PuzzleLogic = roomM.puzzle
+	var perm := mem.values.duplicate()
+	perm.sort()
+	check(mem.stars.size() >= 5 and not mem.memory_hidden and perm == range(1, mem.stars.size() + 1), "hafıza: sayılar 1..n bir kez, başta görünür")
+	mem.stars[0].on_hit_by(sword)
+	check(not mem.stars[0].lit, "hafıza: sayılar görünürken vuruş sayılmaz")
+	mem._tick_memory(10.0)
+	check(mem.memory_hidden and mem.stars[0].label_text == "", "hafıza: süre dolunca sayılar silinir")
+	var wrong_m := 0
+	for i in mem.stars.size():
+		if mem.values[i] == 2:
+			wrong_m = i
+	mem.stars[wrong_m].on_hit_by(sword)
+	check(not mem.stars[wrong_m].lit and not mem.memory_hidden and mem._progress == 0, "hafıza: yanlış sayı (2 ilk olamaz) baştan, sayılar görünür")
+	mem._tick_memory(10.0)
+	for want in range(1, mem.stars.size() + 1):
+		for i in mem.stars.size():
+			if mem.values[i] == want:
+				mem.stars[i].on_hit_by(sword)
+	check(mem.is_solved, "hafıza: doğru sırayla çözülür")
+	roomM.queue_free()
+	await _frames(2)
 	# --- Işık zinciri: komşuları da çevirir; başlangıç düzeni hep çözülebilir
 	for sdl in 12:
 		var roomL := _puzzle_room("lights", 11, 100 + sdl)
@@ -9332,7 +9357,7 @@ func _test_puzzles() -> void:
 		check(start_ok and lgl.is_solved and lgl.lights_all_lit(), "ışık zinciri (tohum %d): çözüm vuruşlarıyla hepsi yanar" % sdl)
 		roomL.queue_free()
 		await _frames(1)
-	var roomL2 := _puzzle_room("lights", 11, 7)
+	var roomL2 := _puzzle_room("lights", 7, 7)
 	var lgl2: PuzzleLogic = roomL2.puzzle
 	lgl2.stars[0].set_lit(false)
 	lgl2.stars[1].set_lit(true)
@@ -10800,3 +10825,101 @@ func _test_lit_zodiac() -> void:
 			scorp += 1
 	check(scorp >= 2 and kinds.size() >= 4 and w9.size() == 10, "kat 9: birden çok yanık burç karışık, Akrep silinmedi (%d tür)" % kinds.size())
 	check(RunController.boss_waves(12)[0].size() == 14 and RunController.boss_waves(5)[0].size() == 1, "final: Gölge + tüm yaratıklar (14); diğer katlar yalnız Gölge")
+
+
+func _test_item_tradeoffs() -> void:
+	await _new_world("Bedelli eşyalar: iyi yanı da kötü yanı da çalışır")
+	GameState.god_mode = false
+	var p := _spawn_player(300.0)
+	_no_rhythm_heal(p)
+	await _frames(2)
+	var inv := p.inventory
+	var e := _quiet_enemy(Vector2(360.0, 612.0))
+	await _frames(2)
+	# Çelik Zırh: hasar -%40 ama ağır
+	inv.add(_item("heavy_plate"))
+	check(is_equal_approx(p.stats.value("damage_taken", 1.0), 0.6) and is_equal_approx(p.stats.value("move_speed"), 290.0 * 0.8) and p.stats.int_value("dash_charges") == 1, "Çelik Zırh: hasar x0.6, hız x0.8, 1 dash şarjı eksik")
+	inv.clear_all()
+	# Cam Top
+	inv.add(_item("glass_cannon_core"))
+	check(is_equal_approx(p.stats.value("attack_damage"), 2.0) and is_equal_approx(p.stats.value("damage_taken", 1.0), 2.0), "Cam Top: verdiğin ve aldığın hasar x2")
+	inv.clear_all()
+	# Kan Tutkusu
+	inv.add(_item("bloodlust"))
+	check(p.stats.int_value("max_health") == 3, "Kan Tutkusu bedeli: en çok can 3")
+	EventBus.enemy_died.emit(e)
+	check(p.has_status("kan") and is_equal_approx(p.stats.value("attack_damage"), 1.12), "Kan Tutkusu: öldürme hasar bonusu verir")
+	inv.clear_all()
+	check(not p.has_status("kan"), "çıkarınca bonus gider")
+	# Kurban Hançeri
+	p.health = p.stats.int_value("max_health")
+	inv.add(_item("ritual_dagger"))
+	var hp := p.health
+	EventBus.room_entered.emit(1)
+	check(p.health == hp - 1 and p.has_status("kurban") and is_equal_approx(p.stats.value("attack_damage"), 1.5), "Kurban Hançeri: 1 can feda, hasar x1.5")
+	p.health = 2
+	p.remove_status("kurban")
+	EventBus.room_entered.emit(2)
+	check(p.health == 2 and not p.has_status("kurban"), "canı 2'ye inince kurban istemez")
+	inv.clear_all()
+	p.health = p.stats.int_value("max_health")
+	# Kıvılcım Çizmeler: dash çevreye hasar
+	inv.add(_item("dash_shock"))
+	var ehp := e.health
+	EventBus.dash_used.emit(p)
+	check(e.health == ehp - 1, "Kıvılcım Çizmeler: dash yakındaki düşmana 1 hasar (%d -> %d)" % [ehp, e.health])
+	check(is_equal_approx(p.stats.value("dash_recharge"), 1.5), "bedel: dash şarjı %25 geç dolar")
+	inv.clear_all()
+	# Diken Kalkan
+	inv.add(_item("thorn_guard"))
+	ehp = e.health
+	EventBus.parry_success.emit(p, _fake_parry_hitbox(e))
+	check(e.health == ehp - 2 and is_equal_approx(p.stats.value("damage_taken", 1.0), 1.15), "Diken Kalkan: parry 2 hasar çarpar, bedel hasar x1.15")
+	inv.clear_all()
+	# Kudurma Bandı
+	inv.add(_item("berserk_band"))
+	p.health = p.stats.int_value("max_health")
+	EventBus.healed.emit(p, 0)
+	check(not p.has_status("kudurma"), "Kudurma: canlıyken kapalı")
+	p.health = 1
+	EventBus.healed.emit(p, 0)
+	check(p.has_status("kudurma") and is_equal_approx(p.stats.value("attack_damage"), 1.6), "Kudurma: can azalınca hasar x1.6")
+	p.health = p.stats.int_value("max_health")
+	EventBus.healed.emit(p, 1)
+	check(not p.has_status("kudurma"), "can dolunca kudurma biter")
+	inv.clear_all()
+	# Çalıntı Dakika
+	inv.add(_item("stolen_minute"))
+	p.health = 1
+	EventBus.room_cleared.emit(0)
+	check(p.health == 2, "Çalıntı Dakika: oda temizlenince +1 can")
+	inv.clear_all()
+	# Aç Yüzük: 6 öldürme = 1 can
+	inv.add(_item("hungry_ring"))
+	p.health = 1
+	for i in 6:
+		EventBus.enemy_died.emit(e)
+	check(p.health == 2 and is_equal_approx(p.stats.value("parry_window"), 0.12 * 0.8), "Aç Yüzük: 6 öldürmede +1 can, parry penceresi küçük")
+	inv.clear_all()
+	# Madenci Kemeri
+	inv.add(_item("miner_belt"))
+	var rhythm_base := p.stats.value("attack_damage")
+	p.gold = 0
+	p.add_gold(100)
+	check(is_equal_approx(p.stats.value("attack_damage"), rhythm_base * 1.08), "Madenci Kemeri: 100 altın = +%%8 hasar (%.2f)" % p.stats.value("attack_damage"))
+	inv.clear_all()
+	# Kumarbaz Zarı: her odada bir etki, öncekini değiştirir
+	inv.add(_item("gamblers_die"))
+	EventBus.room_entered.emit(1)
+	var n1 := 0
+	for k in p.statuses:
+		if str(k).begins_with("zar_"):
+			n1 += 1
+	EventBus.room_entered.emit(2)
+	var n2 := 0
+	for k in p.statuses:
+		if str(k).begins_with("zar_"):
+			n2 += 1
+	check(n1 == 1 and n2 == 1, "Kumarbaz Zarı: her odada tek bir zar etkisi var")
+	inv.clear_all()
+	check(not p.statuses.keys().any(func(k): return str(k).begins_with("zar_")), "çıkarınca zar etkisi kalkar")

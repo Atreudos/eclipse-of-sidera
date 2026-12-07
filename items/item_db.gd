@@ -292,6 +292,102 @@ static func _build() -> void:
 		"desc": "Verdiğin hasar %10 artar.",
 		"mods": [["attack_damage", 0.0, 1.1]],
 	})
+	# ------------------------------------------------------------ BEDELLİ / DAVRANIŞLI EŞYALAR (oynanışı değiştirir)
+	_add({
+		"id": "dash_shock", "name": "Kıvılcım Çizmeler", "slot": S.FEET, "tags": ["DASH", "ALEV"], "rarity": R.RARE, "price": 60,
+		"desc": "Dash attığın anda çevrendeki düşmanlara 1 hasar çarpar. Bedel: dash şarjı %25 geç dolar.",
+		"mods": [["dash_recharge", 0.0, 1.25]], "fx": "dash_shock.gd",
+	})
+	_add({
+		"id": "titan_greaves", "name": "Titan Tabanlıklar", "slot": S.FEET, "tags": ["HAREKET", "SAVUNMA"], "rarity": R.RARE, "price": 65,
+		"desc": "Yüksekten sert inişin şok dalgası yapar (3 hasar). Bedel: %10 yavaş, zıplaman %5 kısa.",
+		"mods": [["move_speed", 0.0, 0.9], ["jump_velocity", 0.0, 0.95]], "fx": "titan_greaves.gd",
+	})
+	_add({
+		"id": "bloodlust", "name": "Kan Tutkusu", "slot": S.CHARM, "tags": ["CAN", "ALEV"], "rarity": R.EPIC, "price": 100,
+		"desc": "Her öldürme 4 sn hasarını %12, hızını %10 artırır. Bedel: en çok can -1.",
+		"mods": [["max_health", -1.0, 1.0]], "fx": "bloodlust.gd",
+	})
+	_add({
+		"id": "stolen_minute", "name": "Çalıntı Dakika", "slot": S.CHARM, "tags": ["CAN", "ZAMAN"], "rarity": R.EPIC, "price": 105,
+		"desc": "Odayı temizlemek 1 can yeniler. Bedel: hasar yedikten sonra 3 sn %30 yavaşsın.",
+		"mods": [], "fx": "stolen_minute.gd",
+	})
+	_add({
+		"id": "hungry_ring", "name": "Aç Yüzük", "slot": S.CHARM, "tags": ["CAN"], "rarity": R.CURSED, "price": 45,
+		"desc": "Her 6 öldürmede 1 can yeniler. Bedel: parry pencerenin %20'sini yer.",
+		"mods": [["parry_window", 0.0, 0.8]], "fx": "hungry_ring.gd",
+	})
+	_add({
+		"id": "greed_purse", "name": "Açgözlü Kese", "slot": S.POCKET, "tags": ["ALTIN"], "rarity": R.RARE, "price": 55,
+		"desc": "Her düşman fazladan bir antika para düşürür. Bedel: hasar yedikçe altınının %10'u dökülür.",
+		"mods": [], "fx": "greed_purse.gd",
+	})
+	_add({
+		"id": "gamblers_die", "name": "Kumarbaz Zarı", "slot": S.POCKET, "tags": ["KARMA"], "rarity": R.RARE, "price": 50,
+		"desc": "Her odaya girişte zar atılır: o oda boyunca rastgele bir güç ya da bela gelir.",
+		"mods": [], "fx": "gamblers_die.gd",
+	})
+	_add({
+		"id": "adrenaline_vial", "name": "Adrenalin Şişesi", "slot": S.POCKET, "tags": ["HAREKET", "DASH"], "rarity": R.RARE, "price": 58,
+		"desc": "Hasar yiyince 4 sn %40 hız ve dolu dash şarjı. Bedel: hasar sonrası dokunulmazlık %30 kısa.",
+		"mods": [["hurt_iframes", 0.0, 0.7]], "fx": "adrenaline.gd",
+	})
+	_add({
+		"id": "glass_cannon_core", "name": "Cam Top Çekirdeği", "slot": S.POCKET, "tags": ["KARMA", "ALEV"], "rarity": R.EPIC, "price": 90,
+		"desc": "Hasarın iki katı. Bedel: aldığın hasar da iki katı.",
+		"mods": [["attack_damage", 0.0, 2.0], ["damage_taken", 0.0, 2.0]],
+	})
+	_add({
+		"id": "ritual_dagger", "name": "Kurban Hançeri", "slot": S.WRIST, "tags": ["CAN", "ALEV"], "rarity": R.CURSED, "price": 55,
+		"desc": "Her odaya girişte 1 can feda eder (en az 3 canın varsa), o oda hasarın %50 artar.",
+		"mods": [], "fx": "ritual_dagger.gd",
+	})
+	_add({
+		"id": "berserk_band", "name": "Kudurma Bandı", "slot": S.WRIST, "tags": ["ALEV", "CAN"], "rarity": R.RARE, "price": 60,
+		"desc": "Canın yarının altındayken hasarın %60, hızın %10 artar. Bedel: en çok can -1.",
+		"mods": [["max_health", -1.0, 1.0]], "fx": "berserk_band.gd",
+	})
+	_add({
+		"id": "miner_belt", "name": "Madenci Kemeri", "slot": S.WRIST, "tags": ["ALTIN"], "rarity": R.RARE, "price": 55,
+		"desc": "Her 25 altın hasarını %2 artırır (en çok %30). Bedel: %5 yavaş.",
+		"mods": [["move_speed", 0.0, 0.95]], "fx": "miner_belt.gd",
+	})
+	_add({
+		"id": "mace_gauntlet", "name": "Ağır Gürz Eldiveni", "slot": S.WRIST, "tags": ["KARMA"], "rarity": R.RARE, "price": 58,
+		"desc": "Hasar %35, geri itme 2 kat. Bedel: ağır olduğundan dash %20 geç dolar, kombo süresi kısalır.",
+		"mods": [["attack_damage", 0.0, 1.35], ["knockback_mult", 0.0, 2.0], ["dash_recharge", 0.0, 1.2], ["combo_window", 0.0, 0.8]],
+	})
+	_add({
+		"id": "nimble_gloves", "name": "Çevik Parmaklar", "slot": S.WRIST, "tags": ["RITIM"], "rarity": R.COMMON, "price": 34,
+		"desc": "Kombo süren %50 uzar. Bedel: hasarın %15 azalır.",
+		"mods": [["combo_window", 0.0, 1.5], ["attack_damage", 0.0, 0.85]],
+	})
+	_add({
+		"id": "thorn_guard", "name": "Diken Kalkan", "slot": S.ARMOR, "tags": ["PARRY", "SAVUNMA"], "rarity": R.RARE, "price": 75,
+		"desc": "Başarılı her parry çevredeki düşmanlara 2 hasar çarpar. Bedel: aldığın hasar %15 artar.",
+		"mods": [["damage_taken", 0.0, 1.15]], "fx": "thorn_guard.gd",
+	})
+	_add({
+		"id": "heavy_plate", "name": "Çelik Zırh", "slot": S.ARMOR, "tags": ["SAVUNMA"], "rarity": R.EPIC, "price": 110,
+		"desc": "Aldığın hasar %40 azalır. Güçlü zırh ağırdır: %20 yavaş, 1 dash şarjı eksik.",
+		"mods": [["damage_taken", 0.0, 0.6], ["move_speed", 0.0, 0.8], ["dash_charges", -1.0, 1.0]],
+	})
+	_add({
+		"id": "wind_tunic", "name": "Rüzgâr Gömleği", "slot": S.ARMOR, "tags": ["HAREKET", "DASH"], "rarity": R.COMMON, "price": 36,
+		"desc": "%15 hızlı, dash %15 hızlı dolar. Bedel: aldığın hasar %20 artar.",
+		"mods": [["move_speed", 0.0, 1.15], ["dash_recharge", 0.0, 0.85], ["damage_taken", 0.0, 1.2]],
+	})
+	_add({
+		"id": "steel_helm", "name": "Çelik Miğfer", "slot": S.HEAD, "tags": ["SAVUNMA"], "rarity": R.RARE, "price": 60,
+		"desc": "Aldığın hasar %20 azalır. Bedel: %5 yavaş, parry alanı 8 px küçük.",
+		"mods": [["damage_taken", 0.0, 0.8], ["move_speed", 0.0, 0.95], ["parry_zone_radius", -8.0, 1.0]],
+	})
+	_add({
+		"id": "titan_heart", "name": "Titan Yüreği", "slot": S.CHARM, "tags": ["CAN", "SAVUNMA"], "rarity": R.EPIC, "price": 115,
+		"desc": "En çok can +3. Bedel: %15 yavaş, dash %30 geç dolar.",
+		"mods": [["max_health", 3.0, 1.0], ["move_speed", 0.0, 0.85], ["dash_recharge", 0.0, 1.3]],
+	})
 	_add({
 		"id": "dried_figs", "name": "Kuru İncir", "slot": S.FOOD, "rarity": R.COMMON, "price": 7, "umbra": false, "heal": 1,
 		"desc": "+1 kalp iyileştirir.",

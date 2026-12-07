@@ -28,10 +28,10 @@ const IDLE := -10.0
 ## Bu kattan sonra parkur plakaları sırayla basılır (1, 2, 3...) ve zincir yedi platformdur.
 const ORDERED_FROM_FLOOR := 9
 
-const KINDS := ["parry", "stars", "simon", "balance", "parkur", "mix", "lights", "sum", "rhythm"]
+const KINDS := ["parry", "stars", "simon", "balance", "parkur", "mix", "lights", "sum", "rhythm", "memory"]
 const KIND_TITLES := {
 	"parry": "PARRY ANAHTARI", "stars": "YILDIZ SIRASI", "simon": "YILDIZ YANKISI",
-	"balance": "DENGE", "parkur": "BASINÇ PARKURU", "mix": "ÇİFT KİLİT", "lights": "IŞIK ZİNCİRİ", "sum": "TOPLAM", "rhythm": "RİTİM",
+	"balance": "DENGE", "parkur": "BASINÇ PARKURU", "mix": "ÇİFT KİLİT", "lights": "IŞIK ZİNCİRİ", "sum": "TOPLAM", "rhythm": "RİTİM", "memory": "HAFIZA",
 }
 
 var spec: Dictionary = {}
@@ -77,10 +77,10 @@ static func kinds_for(floor_no: int) -> Array:
 		1:
 			return ["stars", "simon", "parkur", "sum"]
 		2:
-			return ["balance", "simon", "parry", "lights"]
+			return ["balance", "simon", "parry", "lights", "memory"]
 		3:
-			return ["stars", "simon", "parkur", "balance", "lights", "sum", "rhythm"]
-	return ["mix", "simon", "parkur", "lights", "sum", "rhythm"]
+			return ["stars", "simon", "parkur", "balance", "lights", "sum", "rhythm", "memory"]
+	return ["mix", "simon", "parkur", "lights", "sum", "rhythm", "memory"]
 
 
 static func pick_kind(floor_no: int, rng: RandomNumberGenerator) -> String:
@@ -103,34 +103,45 @@ static func spec_for(floor_no: int, kind_name: String) -> Dictionary:
 	match kind_name:
 		"parry":
 			s["lanes"] = ["R"]
-			s["hits"] = 1 if f < 6 else 2
+			s["hits"] = 1 if f < 3 else (2 if f < 9 else 3)
 		"stars":
-			s["stars"] = clampi(3 + (f - 1) / 4, 3, 6)
+			s["stars"] = clampi(4 + (f - 1) / 3, 4, 7)
+			s["hint_every"] = 10.0 if f < 4 else 22.0
 		"simon":
-			s["stars"] = clampi(3 + (f - 1) / 5, 3, 6)
+			s["stars"] = clampi(4 + (f - 1) / 4, 4, 7)
 			s["grow"] = true
+			s["reverse"] = f >= 4  # TERSTEN: gösterilen sıranın tersini tekrarla
+			s["hint_every"] = 10.0 if f < 4 else 20.0
 		"balance":
 			s["lanes"] = ["L", "R"]
 			s["balance"] = true
-			s["window"] = 6.5
+			s["window"] = clampf(6.5 - 0.3 * float(f), 3.5, 6.5)
 		"parkur":
 			s["plates"] = 6 if f < ORDERED_FROM_FLOOR else 7
 			s["ordered"] = f >= ORDERED_FROM_FLOOR
-			s["plate_time"] = clampf(18.0 - 0.3 * float(f), 12.0, 18.0) + (4.0 if f >= ORDERED_FROM_FLOOR else 0.0)
+			s["plate_time"] = clampf(16.0 - 0.4 * float(f), 11.0, 16.0) + (3.0 if f >= ORDERED_FROM_FLOOR else 0.0)
 		"lights":
-			s["stars"] = 5 if f < 12 else 6
+			s["stars"] = 5 if f < 5 else (6 if f < 9 else 7)
 			s["lights"] = true
+			s["reach"] = 1 if f < 8 else 2  # kat 8+: bir vuruş iki yana İKİ komşuyu çevirir
+			s["picks"] = 3 if f < 5 else 4
 		"sum":
-			s["stars"] = 5 if f < 12 else 6
+			s["stars"] = 6 if f < 8 else 7
 			s["sum"] = true
+			s["sum_max"] = 9 if f < 6 else 15
+			s["sum_k"] = 3 if f < 8 else 4
 		"rhythm":
-			s["stars"] = 5
+			s["stars"] = 6
 			s["rhythm"] = true
-			s["rhythm_step"] = 1.5 if f < 12 else 1.2
+			s["rhythm_step"] = clampf(1.5 - 0.05 * float(f), 0.8, 1.5)
+		"memory":
+			s["stars"] = clampi(4 + f / 3, 5, 7)
+			s["memory"] = true
+			s["memory_show"] = clampf(4.2 - 0.2 * float(f), 2.0, 4.0)
 		"mix":
 			s["lanes"] = ["L"]
-			s["hits"] = 2
-			s["stars"] = 4 if f < 18 else 5
+			s["hits"] = 3
+			s["stars"] = 5 if f < 12 else 6
 	return s
 
 
@@ -190,6 +201,8 @@ func build(spec_dict: Dictionary, rng: RandomNumberGenerator, room_width: float 
 		elif bool(spec.get("rhythm", false)):
 			_rh_rng.seed = rng.randi()
 			_rh_next()
+		elif bool(spec.get("memory", false)):
+			_memory_setup(rng)
 		_round = 1 if bool(spec.get("grow", false)) else n_star
 		_show_n = _round
 		_show_t = -1.0
@@ -212,9 +225,9 @@ func _lights_setup(rng: RandomNumberGenerator) -> void:
 		var state: Array[bool] = []
 		for i in n:
 			state.append(true)
-		var picks := _shuffled(n, rng).slice(0, 3)
+		var picks := _shuffled(n, rng).slice(0, int(spec.get("picks", 3)))
 		for i: int in picks:
-			for j in [i - 1, i, i + 1]:
+			for j in _lights_reach(i):
 				if j >= 0 and j < n:
 					state[j] = not state[j]
 		if state.count(true) < n - 1:
@@ -233,9 +246,9 @@ func _sum_setup(rng: RandomNumberGenerator) -> void:
 	var n := stars.size()
 	values.clear()
 	for i in n:
-		values.append(rng.randi_range(1, 9))
+		values.append(rng.randi_range(1, int(spec.get("sum_max", 9))))
 		stars[i].label_text = str(values[i])
-	var k := 2 if n < 6 else 3
+	var k := int(spec.get("sum_k", 2 if n < 6 else 3))
 	var picks := _shuffled(n, rng).slice(0, k)
 	target_sum = 0
 	for i: int in picks:
@@ -398,9 +411,12 @@ func _on_star_struck(target: PuzzleTarget) -> void:
 	if bool(spec.get("rhythm", false)):
 		_rhythm_struck(target)
 		return
+	if bool(spec.get("memory", false)):
+		_memory_struck(target)
+		return
 	_show_t = IDLE  # vururken ipucu animasyonu kesilir
 	_idle_t = 0.0
-	if seq[_progress] == target.index:
+	if seq[_expect_idx()] == target.index:
 		target.set_lit(true)
 		_progress += 1
 		if _progress >= _round:
@@ -428,8 +444,16 @@ func _on_star_struck(target: PuzzleTarget) -> void:
 		_show_t = -0.9
 
 
+## Işık zincirinde bir vuruşun çevirdiği yıldızlar (kendisi + yanlardaki `reach` komşu).
+func _lights_reach(i: int) -> Array[int]:
+	var out: Array[int] = []
+	for d in range(-int(spec.get("reach", 1)), int(spec.get("reach", 1)) + 1):
+		out.append(i + d)
+	return out
+
+
 func _lights_struck(target: PuzzleTarget) -> void:
-	for j in [target.index - 1, target.index, target.index + 1]:
+	for j in _lights_reach(target.index):
 		if j >= 0 and j < stars.size():
 			stars[j].set_lit(not stars[j].lit)
 	if lights_all_lit():
@@ -457,6 +481,65 @@ func _sum_struck(target: PuzzleTarget) -> void:
 	else:
 		progress.emit("TOPLAM  %d/%d" % [total, target_sum])
 		Sfx.play("tell_gold", -8.0, 1.0 + 0.04 * float(total))
+
+
+## Beklenen sıradaki yıldızın `seq` indeksi (TERSTEN turlarda son gösterilenden başa doğru).
+func _expect_idx() -> int:
+	if bool(spec.get("reverse", false)):
+		return _round - 1 - _progress
+	return _progress
+
+
+## HAFIZA: yıldızlarda 1..n sayıları kısa süre görünür, sonra silinir; küçükten büyüğe vur. Yanlışta sayılar bir an görünür, baştan.
+var _mem_t := 0.0
+var memory_hidden := false
+
+
+func _memory_setup(rng: RandomNumberGenerator) -> void:
+	var order := _shuffled(stars.size(), rng)
+	values.clear()
+	for i in stars.size():
+		values.append(order[i] + 1)
+	_memory_show(float(spec.get("memory_show", 3.0)))
+
+
+func _memory_show(seconds: float) -> void:
+	_mem_t = seconds
+	memory_hidden = false
+	for i in stars.size():
+		stars[i].label_text = str(values[i])
+
+
+func _tick_memory(delta: float) -> void:
+	if _mem_t > 0.0:
+		_mem_t -= delta
+		if _mem_t <= 0.0:
+			memory_hidden = true
+			for i in stars.size():
+				if not stars[i].lit:
+					stars[i].label_text = ""
+
+
+func _memory_struck(target: PuzzleTarget) -> void:
+	if not memory_hidden or target.lit:
+		return
+	if values[target.index] == _progress + 1:
+		target.set_lit(true)
+		target.label_text = str(values[target.index])
+		_progress += 1
+		if _progress >= stars.size():
+			_stars_done = true
+			progress.emit("HAFIZA TAMAM")
+			_check_solved()
+		else:
+			Sfx.play("tell_gold", -8.0, 1.0 + 0.05 * float(_progress))
+	else:
+		_progress = 0
+		_unlight_stars()
+		failed.emit()
+		progress.emit("YANLIŞ SAYI")
+		Sfx.play("ui_deny", -4.0)
+		_memory_show(1.6)
 
 
 func _unlight_stars() -> void:
@@ -505,6 +588,9 @@ func _process(delta: float) -> void:
 	if bool(spec.get("rhythm", false)):
 		if not _stars_done and not stars.is_empty():
 			_tick_rhythm(delta)
+	elif bool(spec.get("memory", false)):
+		if not _stars_done and not stars.is_empty():
+			_tick_memory(delta)
 	elif not _stars_done and not stars.is_empty() and not bool(spec.get("lights", false)) and not bool(spec.get("sum", false)):
 		_tick_stars(delta)
 	if not plates.is_empty() and near:
@@ -528,7 +614,7 @@ func _tick_stars(delta: float) -> void:
 			_idle_t = 0.0
 	else:
 		_idle_t += delta
-		if _idle_t >= SHOW_EVERY:
+		if _idle_t >= float(spec.get("hint_every", SHOW_EVERY)):
 			_show_t = 0.0
 			_idle_t = 0.0
 
@@ -578,8 +664,13 @@ func _draw() -> void:
 		if bool(spec.get("ordered", false)):
 			var next_up := not lit and (i == 0 or plate_lit[i - 1])
 			GameFont.draw_centered(self, str(i + 1), plates[i] + Vector2(0.0, -34.0), 26, Color(1.0, 0.82, 0.3, 1.0 if (lit or next_up) else 0.45))
-	if not is_solved and bool(spec.get("lights", false)):
-		_plaque("Bir yıldıza vur: o ve komşuları döner. Hepsini yak.", Vector2(width * 0.5, 130.0), 22)
+	if not is_solved and bool(spec.get("reverse", false)) and not _stars_done:
+		_plaque("TERSTEN: gösterilen sırayı sondan başa doğru vur.", Vector2(width * 0.5, 130.0), 22)
+	elif not is_solved and bool(spec.get("lights", false)):
+		var reach := int(spec.get("reach", 1))
+		_plaque("Bir yıldıza vur: o ve her yandaki %d komşu döner. Hepsini yak." % reach, Vector2(width * 0.5, 130.0), 22)
+	elif not is_solved and bool(spec.get("memory", false)):
+		_plaque("Sayılar silinmeden ezberle. Küçükten büyüğe vur.", Vector2(width * 0.5, 130.0), 22)
 	elif not is_solved and bool(spec.get("rhythm", false)):
 		_plaque("Yalnız PARLAYAN yıldıza vur. Yanmayana vurursan baştan.", Vector2(width * 0.5, 130.0), 22)
 	elif not is_solved and bool(spec.get("sum", false)):
