@@ -241,7 +241,7 @@ static func draw_heading(ci: CanvasItem, text: String, left_center: Vector2, siz
 
 
 ## Eğik (paralelogram) kart: sert gölge, mürekkep + krem kenar; odaktaysa mor dolgu ve sarı sol şerit.
-static func draw_slab(ci: CanvasItem, rect: Rect2, focused: bool, accent: Color = GOLD) -> void:
+static func draw_slab(ci: CanvasItem, rect: Rect2, focused: bool, accent: Color = GOLD, stripe: bool = false) -> void:
 	var sl := 16.0
 	var pts := PackedVector2Array([
 		Vector2(rect.position.x + sl, rect.position.y), Vector2(rect.end.x + sl, rect.position.y),
@@ -251,7 +251,7 @@ static func draw_slab(ci: CanvasItem, rect: Rect2, focused: bool, accent: Color 
 		sh.append(q + Vector2(8.0, 8.0))
 	ci.draw_colored_polygon(sh, Color(0, 0, 0, 0.6))
 	ci.draw_colored_polygon(pts, Color(0.27, 0.1, 0.38, 0.97) if focused else Color(0.07, 0.05, 0.14, 0.95))
-	if focused:
+	if focused or stripe:
 		ci.draw_colored_polygon(PackedVector2Array([pts[0], pts[0].lerp(pts[1], 0.012 + 12.0 / rect.size.x), pts[3].lerp(pts[2], 0.012 + 12.0 / rect.size.x), pts[3]]), accent)
 	var loop := pts.duplicate()
 	loop.append(pts[0])

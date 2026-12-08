@@ -14,12 +14,16 @@ const S := ItemData.Slot
 const BAG_COLUMNS := 6
 const CELL := 60.0
 const GAP := 8.0
-const PANEL := Rect2(50.0, 28.0, 1180.0, 664.0)
-const DETAIL := Rect2(926.0, 92.0, 284.0, 500.0)
-const BAG_ORIGIN := Vector2(490.0, 118.0)
-const DOLL_CENTER := Vector2(262.0, 332.0)
+## Tüm ekranın sınırı; içinde çizgi roman sayfası gibi üç eğik panel var: karakter (sol), çanta + sayılar (orta), ayrıntı (sağ).
+const PANEL := Rect2(40.0, 28.0, 1220.0, 664.0)
+const LEFT_PANEL := Rect2(60.0, 56.0, 380.0, 600.0)
+const BAG_PANEL := Rect2(486.0, 56.0, 450.0, 352.0)
+const STATS_PANEL := Rect2(486.0, 432.0, 450.0, 224.0)
+const DETAIL := Rect2(996.0, 80.0, 226.0, 510.0)
+const BAG_ORIGIN := Vector2(512.0, 126.0)
+const DOLL_CENTER := Vector2(250.0, 330.0)
 ## Silah kutularının merkezleri (slot 0 = J, 1 = I): bebeğin altında, ayak slotunun iki yanı.
-const WEAPON_CENTERS: Array[Vector2] = [Vector2(118.0, 520.0), Vector2(406.0, 520.0)]
+const WEAPON_CENTERS: Array[Vector2] = [Vector2(128.0, 592.0), Vector2(372.0, 592.0)]
 ## Çantanın altındaki sayılar iki sütun: ikinci sütunun çanta sol kenarına uzaklığı ve yazı boyu.
 const STATS_X2 := 204.0
 const STATS_SIZE := 18
@@ -53,16 +57,16 @@ func _build_cells() -> void:
 	_captions.clear()
 	var cap := ItemData.SLOT_CAPACITY
 	# Kafa: bebeğin üstünde yan yana
-	_add_slot_group(S.HEAD, _spread(Vector2(DOLL_CENTER.x, 156.0), int(cap.get(S.HEAD, 0)), true))
+	_add_slot_group(S.HEAD, _spread(Vector2(DOLL_CENTER.x, 136.0), int(cap.get(S.HEAD, 0)), true))
 	# Charm: solda alt alta
-	_add_slot_group(S.CHARM, _spread(Vector2(118.0, DOLL_CENTER.y), int(cap.get(S.CHARM, 0)), false))
+	_add_slot_group(S.CHARM, _spread(Vector2(120.0, DOLL_CENTER.y), int(cap.get(S.CHARM, 0)), false))
 	# Sağ sütun: zırh, bilek, cep (her biri bir satır)
 	var right_slots := [S.ARMOR, S.WRIST, S.POCKET]
 	var right_y := [DOLL_CENTER.y - 84.0, DOLL_CENTER.y, DOLL_CENTER.y + 84.0]
 	for i in right_slots.size():
-		_add_slot_group(right_slots[i], _spread(Vector2(406.0, right_y[i]), int(cap.get(right_slots[i], 0)), true))
+		_add_slot_group(right_slots[i], _spread(Vector2(380.0, right_y[i]), int(cap.get(right_slots[i], 0)), true))
 	# Ayak: bebeğin altında
-	_add_slot_group(S.FEET, _spread(Vector2(DOLL_CENTER.x, 520.0), int(cap.get(S.FEET, 0)), true))
+	_add_slot_group(S.FEET, _spread(Vector2(DOLL_CENTER.x, 592.0), int(cap.get(S.FEET, 0)), true))
 	# Çanta
 	for i in Inventory.BAG_SIZE:
 		var pos := BAG_ORIGIN + Vector2(i % BAG_COLUMNS, i / BAG_COLUMNS) * (CELL + GAP)
@@ -319,9 +323,13 @@ func _draw() -> void:
 	if not is_open or player == null or not is_instance_valid(player):
 		return
 	draw_rect(Rect2(0.0, 0.0, _w(), _h()), Color(0.0, 0.0, 0.03, 0.74))
-	ItemView.draw_panel(self, PANEL, "ui_inv_panel")
+	if not Art.draw_nine(self, "ui_inv_panel", PANEL):
+		MenuStyle.draw_slab(self, LEFT_PANEL, false)
+		MenuStyle.draw_slab(self, BAG_PANEL, false)
+		MenuStyle.draw_slab(self, STATS_PANEL, false)
+		MenuStyle.draw_slab(self, DETAIL.grow(22.0), false, MenuStyle.GOLD, true)
 	if not Art.draw(self, "ui_inv_title", Rect2(70.0, 22.0, 320.0, 64.0), _t):
-		MenuStyle.draw_ribbon(self, "ENVANTER", Vector2(PANEL.position.x + 190.0, PANEL.position.y + 4.0), 36)
+		MenuStyle.draw_ribbon(self, "ENVANTER", Vector2(LEFT_PANEL.position.x + 120.0, LEFT_PANEL.position.y + 2.0), 34)
 	_draw_doll()
 	for cap in _captions:
 		GameFont.draw_centered(self, cap["text"], cap["pos"], 14, Color(ItemView.DIM, 0.95), false)
@@ -331,7 +339,8 @@ func _draw() -> void:
 		if cell["kind"] == "slot" and _item_of(cell) == null:
 			Art.draw(self, str(SLOT_ART.get(cell["slot"], "")), (cell["rect"] as Rect2).grow(-8.0), _t, Color(1.0, 1.0, 1.0, 0.7))
 	var inv := player.inventory
-	GameFont.draw_runs_left(self, [["ÇANTA", GameFont.WHITE], ["   %d/%d" % [inv.bag.size(), Inventory.BAG_SIZE], ItemView.DIM]], Vector2(BAG_ORIGIN.x, 92.0), 24)
+	MenuStyle.draw_left(self, "Çanta", Vector2(BAG_ORIGIN.x, 92.0), 36, MenuStyle.GOLD)
+	GameFont.draw_left(self, "%d / %d" % [inv.bag.size(), Inventory.BAG_SIZE], Vector2(BAG_ORIGIN.x + 128.0, 96.0), 22, ItemView.DIM)
 	_draw_stats()
 	var focused := _item_of(_cells[_cursor]) if not _cells.is_empty() else null
 	var hint := "Boş kutu."
@@ -339,10 +348,10 @@ func _draw() -> void:
 		hint = "%s slotu boş." % SLOT_LABELS.get(_cells[_cursor]["slot"], "")
 	elif not _cells.is_empty() and _cells[_cursor]["kind"] == "weapon":
 		hint = "Silah slotu boş."
-	ItemView.draw_detail(self, DETAIL, focused, hint)
+	ItemView.draw_detail(self, DETAIL, focused, hint, -1, false)
 	_draw_action_hint(focused)
-	_draw_message(Vector2(PANEL.get_center().x, 644.0), MESSAGE_MAX_W)
-	GameFont.draw_centered(self, "YÖN TUŞLARI / WASD GEZİN     ENTER TAK / ÇIKAR / YE / SİLAH DEĞİŞTİR     ESC KAPAT", Vector2(_w() * 0.5, 676.0), 15, Color(ItemView.DIM, 0.85), false)
+	_draw_message(Vector2(_w() * 0.5, 676.0), MESSAGE_MAX_W)
+	GameFont.draw_centered(self, "YÖN TUŞLARI / WASD GEZİN     ENTER TAK / ÇIKAR / YE / SİLAH DEĞİŞTİR     ESC KAPAT", Vector2(_w() * 0.5, 703.0), 14, Color(ItemView.DIM, 0.85), false)
 
 
 ## Karakter: sprite varsa onun ilk idle karesi, yoksa oyundaki yer tutucu kutunun 3 kat büyüğü.
@@ -366,7 +375,7 @@ func _draw_doll() -> void:
 		var k := 3.0
 		draw_rect(Rect2(c + Vector2(-14.0, -26.0) * k, Vector2(28.0, 52.0) * k), Color(0.93, 0.91, 0.86))
 		draw_rect(Rect2(c + Vector2(3.0, -18.0) * k, Vector2(10.0, 8.0) * k), Color(0.09, 0.08, 0.11))
-	GameFont.draw_centered(self, "SIDERA", Vector2(c.x, 590.0), 32, GameFont.YELLOW)
+	MenuStyle.draw_centered(self, "Sidera", Vector2(c.x, 466.0), 38, MenuStyle.GOLD)
 
 
 ## Çantanın altında: can, altın, refleks ve diğer sayılar (iki sütun; yalnız normalden farklı olanlar eklenir).
@@ -375,7 +384,7 @@ func _draw_stats() -> void:
 	var st := p.stats
 	var x := BAG_ORIGIN.x
 	var x2 := x + STATS_X2
-	var y := 410.0
+	var y := 466.0
 	var step := 25.0
 	var max_hp := st.int_value("max_health")
 	var runs: Array = [["CAN  ", ItemView.DIM], ["%d/%d" % [p.health, max_hp], ItemView.HEART]]
@@ -405,7 +414,7 @@ func _draw_stats() -> void:
 			parts.append("%s %d" % [WeaponDB.display_name(id), p.loadout.level_of(id)])
 		GameFont.draw_runs_left(self, [["YEDEK SİLAH  ", ItemView.DIM], [", ".join(parts), GameFont.WHITE]], Vector2(x, y), STATS_SIZE)
 		y += step
-	var text_w := DETAIL.position.x - 16.0 - x
+	var text_w := STATS_PANEL.end.x - 30.0 - x
 	for tag in p.inventory.active_synergies():
 		GameFont.draw_runs_left(self, [["SİNERJİ  ", ItemView.DIM], [str(tag), GameFont.YELLOW]], Vector2(x, y), 17)
 		y += 22.0
@@ -430,4 +439,4 @@ func _draw_action_hint(item: ItemData) -> void:
 		if nxt == "":
 			return
 		text = "ENTER  %s" % WeaponDB.display_name(nxt)
-	GameFont.draw_centered(self, text, Vector2(DETAIL.get_center().x, DETAIL.end.y + 22.0), 20, GameFont.YELLOW)
+	GameFont.draw_centered(self, text, Vector2(DETAIL.get_center().x, DETAIL.end.y + 6.0), 20, GameFont.YELLOW)
