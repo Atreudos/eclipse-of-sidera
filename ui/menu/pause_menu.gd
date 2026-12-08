@@ -13,9 +13,10 @@ var armed := ""
 
 func _ready() -> void:
 	super._ready()
-	list.top_center = Vector2(PANEL.get_center().x, PANEL.position.y + 112.0)
-	list.row_size = ROW
-	list.font_size = 28
+	list.plain = true
+	list.top_center = Vector2(60.0 + 230.0, 236.0)
+	list.row_size = Vector2(460.0, 84.0)
+	list.font_size = 52
 	list.add("resume", "DEVAM ET")
 	list.add("restart", "YENİDEN BAŞLA")
 	list.add("menu", "ANA MENÜ")
@@ -148,15 +149,15 @@ func perform(id: String) -> void:
 func _draw() -> void:
 	if not is_open:
 		return
-	var cx := PANEL.get_center().x
-	draw_rect(Rect2(0.0, 0.0, _w(), _h()), Color(0.0, 0.0, 0.03, 0.72))
-	MenuUi.panel(self, PANEL, "ui_pause_panel")
-	MenuStyle.draw_ribbon(self, "DURAKLATILDI", Vector2(cx, PANEL.position.y + 4.0), 38)
+	var h := _h()
+	draw_rect(Rect2(0.0, 0.0, _w(), h), Color(0.0, 0.0, 0.03, 0.4))
+	MenuStyle.draw_side_slab(self, _t, h, 600.0, 520.0)
+	MenuStyle.draw_heading(self, "DURAKLATILDI", Vector2(64.0, 104.0), 74)
 	list.draw(self, _t)
-	_draw_message(Vector2(cx, PANEL.position.y + 376.0), PANEL.size.x - 40.0)
+	_draw_message(Vector2(300.0, 604.0), 460.0)
 	var note := "KAYIT: %s     Ana menüden odanın başından devam edersin." % GameState.slot.name if GameState.slot != null else "Kayıtsız oturum: ilerleme kaydedilmez."
-	var y := PANEL.end.y - 92.0
-	for line in GameFont.wrap(note, 15, PANEL.size.x - 60.0):
-		GameFont.draw_centered(self, line, Vector2(cx, y), 15, Color(MenuUi.DIM, 0.9), false)
-		y += 21.0
-	GameFont.draw_centered(self, "YUKARI / AŞAĞI     ENTER SEÇ     ESC DEVAM", Vector2(cx, PANEL.end.y - 24.0), 14, Color(MenuUi.DIM, 0.85), false)
+	var y := 632.0
+	for line in GameFont.wrap(note, 15, 440.0):
+		GameFont.draw_left(self, line, Vector2(64.0, y), 15, Color(MenuUi.DIM, 0.9), false)
+		y += 20.0
+	GameFont.draw_left(self, "YUKARI / AŞAĞI  ·  ENTER SEÇ  ·  ESC DEVAM", Vector2(64.0, 694.0), 14, Color(MenuUi.DIM, 0.85), false)

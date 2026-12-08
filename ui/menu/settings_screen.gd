@@ -11,10 +11,10 @@ func screen_id() -> String:
 
 func on_enter() -> void:
 	list.clear()
-	list.centered = false
-	list.top_center = Vector2(640.0, 230.0)
-	list.row_size = Vector2(640.0, 72.0)
-	list.font_size = 34
+	list.plain = true
+	list.top_center = Vector2(110.0 + 480.0, 250.0)
+	list.row_size = Vector2(960.0, 88.0)
+	list.font_size = 52
 	list.add("volume", "Ses")
 	list.add("shake", "Ekran sarsıntısı")
 	list.add("fullscreen", "Tam ekran")
@@ -91,7 +91,7 @@ func on_click(pos: Vector2) -> void:
 
 
 func draw(ci: CanvasItem, t: float) -> void:
-	MenuStyle.draw_ribbon(ci, "Ayarlar", Vector2(640.0, 80.0), 50)
+	MenuStyle.draw_heading(ci, "Ayarlar", Vector2(110.0, 120.0), 84)
 	list.draw(ci, t)
 	for i in list.count():
 		var id: String = list.rows[i]["id"]
@@ -99,5 +99,23 @@ func draw(ci: CanvasItem, t: float) -> void:
 		if v == "":
 			continue
 		var r := list.rect_of(i)
-		var col := MenuUi.GOLD if i == list.cursor else MenuUi.WHITE
-		GameFont.draw_left(ci, v, Vector2(r.end.x - 24.0 - GameFont.width(v, 26), r.get_center().y), 26, col, false)
+		var on := i == list.cursor
+		var col := MenuUi.GOLD if on else MenuStyle.CREAM
+		var right := r.end.x - 30.0
+		var vw := GameFont.width(v, 28)
+		GameFont.draw_left(ci, v, Vector2(right - vw, r.get_center().y), 28, col)
+		var seg := 0
+		var of := 0
+		match id:
+			"volume":
+				seg = GameSettings.volume
+				of = 10
+			"shake":
+				seg = GameSettings.shake
+				of = 2
+		if of > 0:
+			var bx := right - vw - 36.0 - float(of) * 22.0
+			for k in of:
+				var rr := Rect2(bx + float(k) * 22.0, r.get_center().y - 14.0, 15.0, 28.0)
+				var pts := PackedVector2Array([rr.position + Vector2(5.0, 0.0), rr.position + Vector2(15.0, 0.0), rr.position + Vector2(10.0, 28.0), rr.position + Vector2(0.0, 28.0)])
+				ci.draw_colored_polygon(pts, MenuUi.GOLD if k < seg else Color(0.25, 0.2, 0.36))

@@ -3,8 +3,8 @@ extends MenuScreen
 ## Kayıt slotları: üç kart. Dolu kartta ad, zorluk, kaldığımız yer ve süre; boş kartta YENİ OYUN.
 ## Boş slot -> yeni oyun sihirbazı. Dolu slot -> slot menüsü. Del: kaydı sil (onaylı).
 
-const CARD := Vector2(800.0, 128.0)
-const TOP := 136.0
+const CARD := Vector2(780.0, 128.0)
+const TOP := 168.0
 const GAP := 18.0
 
 ## Üç eleman: SaveSlot ya da null (boş).
@@ -46,7 +46,7 @@ func slot_at(i: int) -> SaveSlot:
 
 
 func card_rect(i: int) -> Rect2:
-	return Rect2(Vector2((MainMenu.W - CARD.x) * 0.5, TOP + float(i) * (CARD.y + GAP)), CARD)
+	return Rect2(Vector2(150.0 + float(i) * 44.0 + (26.0 if i == cursor else 0.0), TOP + float(i) * (CARD.y + GAP)), CARD)
 
 
 func hint() -> String:
@@ -114,11 +114,10 @@ func on_click(pos: Vector2) -> void:
 
 
 func draw(ci: CanvasItem, t: float) -> void:
-	MenuStyle.draw_ribbon(ci, "Kayıt Seç", Vector2(640.0, 60.0), 46)
+	MenuStyle.draw_heading(ci, "Kayıt Seç", Vector2(120.0, 74.0), 68)
 	for i in slots.size():
 		_draw_card(ci, i, t)
-	var below := card_rect(slots.size() - 1).end.y + 44.0
-	GameFont.draw_centered(ci, "Her kayıt ayrı bir profil: rekorların kalır, yarım koşun kaldığın odadan sürer.", Vector2(640.0, below), 17, Color(MenuUi.DIM, 0.85), false)
+	GameFont.draw_left(ci, "Her kayıt ayrı bir profil: rekorların kalır, yarım koşun kaldığın odadan sürer.", Vector2(120.0, 642.0), 17, Color(MenuUi.DIM, 0.85), false)
 
 
 func _draw_card(ci: CanvasItem, i: int, t: float) -> void:
@@ -126,9 +125,7 @@ func _draw_card(ci: CanvasItem, i: int, t: float) -> void:
 	var s := slot_at(i)
 	var focused := i == cursor
 	if not Art.draw_nine(ci, "ui_slot_card_focus" if focused else "ui_slot_card", r, t):
-		MenuUi.panel(ci, r)
-		if focused:
-			MenuUi.focus_frame(ci, r, t)
+		MenuStyle.draw_slab(ci, r, focused)
 	var cy := r.get_center().y
 	GameFont.draw_centered(ci, str(i + 1), Vector2(r.position.x + 40.0, cy), 60, Color(MenuUi.DIM, 0.45), false)
 	if s == null:

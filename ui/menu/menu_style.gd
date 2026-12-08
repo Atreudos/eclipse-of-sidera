@@ -160,8 +160,6 @@ static func draw_window(ci: CanvasItem, rect: Rect2, big: bool = true, accent: C
 	for i in strips:
 		var sh := rect.size.y * 0.5 / float(strips)
 		ci.draw_rect(Rect2(rect.position.x, rect.position.y + sh * float(i), rect.size.x, sh), Color(0.2, 0.08, 0.26, 0.2 * (1.0 - float(i) / float(strips))))
-	if big:
-		_draw_lattice(ci, rect.grow(-6.0), 56.0, Color(0.55, 0.35, 0.8, 0.07))
 	ci.draw_rect(rect.grow(3.0), INK, false, 4.0)
 	ci.draw_rect(rect, Color(0.96, 0.9, 0.72) if big else Color(0.72, 0.66, 0.9), false, 3.0 if big else 2.0)
 	ci.draw_rect(rect.grow(-(9.0 if big else 6.0)), Color(accent, 0.3 if big else 0.16), false, 1.5)
@@ -217,3 +215,45 @@ static func draw_ribbon(ci: CanvasItem, text: String, center: Vector2, size: int
 	loop.append(pts[0])
 	ci.draw_polyline(loop, INK, 4.0)
 	draw_centered(ci, text, center + Vector2(0.0, 1.0), size, INK, false)
+
+
+## Soldan sabit, sağ kenarı eğik koyu levha (duraklat menüsü gibi yan menüler). Kenarda sarı şerit ve beyaz çizgi.
+static func draw_side_slab(ci: CanvasItem, t: float, h: float, top_x: float, bot_x: float) -> void:
+	var pulse := MenuUi.beat_pulse(t)
+	var pts := PackedVector2Array([Vector2(-20.0, -20.0), Vector2(top_x, -20.0), Vector2(bot_x, h + 20.0), Vector2(-20.0, h + 20.0)])
+	var sh := PackedVector2Array()
+	for q in pts:
+		sh.append(q + Vector2(16.0, 0.0))
+	ci.draw_colored_polygon(sh, Color(0, 0, 0, 0.5))
+	ci.draw_colored_polygon(pts, Color(0.035, 0.022, 0.075, 0.96))
+	var gw := 14.0 + 4.0 * pulse
+	ci.draw_colored_polygon(PackedVector2Array([Vector2(top_x - 30.0 - gw, -20.0), Vector2(top_x - 30.0, -20.0), Vector2(bot_x - 30.0, h + 20.0), Vector2(bot_x - 30.0 - gw, h + 20.0)]), Color(GOLD, 0.92))
+	ci.draw_polyline(PackedVector2Array([pts[1], pts[2]]), Color.WHITE, 5.0)
+
+
+## Büyük sol başlık + altında eğik sarı çizgi (yan menü ekranlarının başlığı).
+static func draw_heading(ci: CanvasItem, text: String, left_center: Vector2, size: int) -> void:
+	draw_left(ci, text, left_center, size, GOLD)
+	var y := left_center.y + float(size) * 0.62
+	var w := width(text, size) * 0.7 + 40.0
+	var x := left_center.x
+	ci.draw_colored_polygon(PackedVector2Array([Vector2(x + 14.0, y), Vector2(x + w + 14.0, y), Vector2(x + w, y + 9.0), Vector2(x, y + 9.0)]), CREAM)
+
+
+## Eğik (paralelogram) kart: sert gölge, mürekkep + krem kenar; odaktaysa mor dolgu ve sarı sol şerit.
+static func draw_slab(ci: CanvasItem, rect: Rect2, focused: bool, accent: Color = GOLD) -> void:
+	var sl := 16.0
+	var pts := PackedVector2Array([
+		Vector2(rect.position.x + sl, rect.position.y), Vector2(rect.end.x + sl, rect.position.y),
+		Vector2(rect.end.x - sl, rect.end.y), Vector2(rect.position.x - sl, rect.end.y)])
+	var sh := PackedVector2Array()
+	for q in pts:
+		sh.append(q + Vector2(8.0, 8.0))
+	ci.draw_colored_polygon(sh, Color(0, 0, 0, 0.6))
+	ci.draw_colored_polygon(pts, Color(0.27, 0.1, 0.38, 0.97) if focused else Color(0.07, 0.05, 0.14, 0.95))
+	if focused:
+		ci.draw_colored_polygon(PackedVector2Array([pts[0], pts[0].lerp(pts[1], 0.012 + 12.0 / rect.size.x), pts[3].lerp(pts[2], 0.012 + 12.0 / rect.size.x), pts[3]]), accent)
+	var loop := pts.duplicate()
+	loop.append(pts[0])
+	ci.draw_polyline(loop, INK, 7.0)
+	ci.draw_polyline(loop, Color.WHITE if focused else Color(0.55, 0.5, 0.78), 3.0 if focused else 2.0)

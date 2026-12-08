@@ -4,9 +4,9 @@ extends MenuScreen
 ## Yarım kalmış koşu varsa o kipte DEVAM (kaldığın yer yazar) ve YENİ KOŞU (onaylı) görünür, yoksa BAŞLA.
 ## Zorluk yalnızca yarım koşu yokken değişir (koşunun ortasında düşmanlar değişmesin).
 
-const INFO := Rect2(60.0, 130.0, 480.0, 520.0)
-const LIST_TOP := Vector2(900.0, 150.0)
-const ROW := Vector2(440.0, 50.0)
+const INFO := Rect2(80.0, 100.0, 450.0, 540.0)
+const LIST_TOP := Vector2(960.0, 150.0)
+const ROW := Vector2(520.0, 76.0)
 const BLURB := Rect2(680.0, 575.0, 520.0, 80.0)
 
 var slot: SaveSlot
@@ -51,7 +51,8 @@ func _rebuild() -> void:
 	list.clear()
 	list.top_center = LIST_TOP
 	list.row_size = ROW
-	list.font_size = 26
+	list.font_size = 40
+	list.plain = true
 	list.centered = false
 	for kind in GameMode.count():
 		var tag := "endless" if kind == GameMode.Kind.ENDLESS else "normal"
@@ -227,7 +228,7 @@ func _draw_difficulty_row(ci: CanvasItem) -> void:
 
 
 func _draw_info(ci: CanvasItem, t: float) -> void:
-	MenuUi.panel(ci, INFO)
+	MenuStyle.draw_slab(ci, INFO, false)
 	var x := INFO.position.x + 30.0
 	var w := INFO.size.x - 60.0
 	var top := INFO.position.y
