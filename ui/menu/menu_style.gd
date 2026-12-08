@@ -118,12 +118,12 @@ static func draw_panel(ci: CanvasItem, t: float, w: float, h: float, k: float) -
 	var shift := (1.0 - k) * 760.0 + 5.0 * pulse
 	var pts := PackedVector2Array()
 	for p: Vector2 in EDGE:
-		pts.append(p + Vector2(shift, 0.0))
+		pts.append(Vector2(minf(p.x + shift, w + 20.0), p.y))
 	pts.append(Vector2(w + 20.0, h + 20.0))
 	pts.append(Vector2(w + 20.0, -20.0))
 	var sh := PackedVector2Array()
 	for p in pts:
-		sh.append(p + Vector2(-16.0, 0.0))
+		sh.append(Vector2(minf(p.x - 16.0, w + 20.0), p.y))
 	ci.draw_colored_polygon(sh, Color(0, 0, 0, 0.6))
 	ci.draw_colored_polygon(pts, Color(0.97, 0.87, 0.44))
 	if not Art.draw(ci, "ui_title_art", Rect2(shift + 560.0, 0.0, w - 560.0, h), t):
@@ -146,3 +146,74 @@ static func draw_panel(ci: CanvasItem, t: float, w: float, h: float, k: float) -
 					ci.draw_polyline(pl, petal, 6.5, true)
 	var line := pts.slice(0, EDGE.size())
 	ci.draw_polyline(line, Color.WHITE, 5.0, true)
+
+
+# ---------------------------------------------------------------- pencere
+
+## Çizgi roman penceresi: sert gölge, koyu elmas ağlı zemin, mürekkep + krem çift kenar, köşe elmasları.
+## `big`: büyük pencere (kalın gölge, ağ deseni, köşe süsü); değilse kart (ince gölge, sade).
+static func draw_window(ci: CanvasItem, rect: Rect2, big: bool = true, accent: Color = GOLD) -> void:
+	var off := 9.0 if big else 5.0
+	ci.draw_rect(Rect2(rect.position + Vector2(off, off), rect.size), Color(0.0, 0.0, 0.0, 0.62))
+	ci.draw_rect(rect, Color(0.05, 0.033, 0.095, 0.97))
+	var strips := 10
+	for i in strips:
+		var sh := rect.size.y * 0.5 / float(strips)
+		ci.draw_rect(Rect2(rect.position.x, rect.position.y + sh * float(i), rect.size.x, sh), Color(0.2, 0.08, 0.26, 0.2 * (1.0 - float(i) / float(strips))))
+	if big:
+		_draw_lattice(ci, rect.grow(-6.0), 56.0, Color(0.55, 0.35, 0.8, 0.07))
+	ci.draw_rect(rect.grow(3.0), INK, false, 4.0)
+	ci.draw_rect(rect, Color(0.96, 0.9, 0.72) if big else Color(0.72, 0.66, 0.9), false, 3.0 if big else 2.0)
+	ci.draw_rect(rect.grow(-(9.0 if big else 6.0)), Color(accent, 0.3 if big else 0.16), false, 1.5)
+	if big:
+		for c in [rect.position, Vector2(rect.end.x, rect.position.y), rect.end, Vector2(rect.position.x, rect.end.y)]:
+			var r := 11.0
+			var d := PackedVector2Array([c + Vector2(0.0, -r), c + Vector2(r, 0.0), c + Vector2(0.0, r), c + Vector2(-r, 0.0)])
+			ci.draw_colored_polygon(d, accent)
+			var loop := d.duplicate()
+			loop.append(d[0])
+			ci.draw_polyline(loop, INK, 3.0)
+
+
+## Dikdörtgenin içine iki çapraz çizgi demeti (elmas ağı); tek çağrıda çizilir.
+static func _draw_lattice(ci: CanvasItem, rect: Rect2, step: float, color: Color) -> void:
+	var lines := PackedVector2Array()
+	var c0 := rect.position.x + rect.position.y
+	var n := int((rect.size.x + rect.size.y) / step) + 1
+	for i in n:
+		var c := c0 + step * float(i)
+		var xa := maxf(rect.position.x, c - rect.end.y)
+		var xb := minf(rect.end.x, c - rect.position.y)
+		if xb > xa:
+			lines.append(Vector2(xa, c - xa))
+			lines.append(Vector2(xb, c - xb))
+	var d0 := rect.position.x - rect.end.y
+	for i in n:
+		var c := d0 + step * float(i)
+		var xa := maxf(rect.position.x, c + rect.position.y)
+		var xb := minf(rect.end.x, c + rect.end.y)
+		if xb > xa:
+			lines.append(Vector2(xa, xa - c))
+			lines.append(Vector2(xb, xb - c))
+	if not lines.is_empty():
+		ci.draw_multiline(lines, color, 1.5)
+
+
+## Eğik sarı başlık şeridi (mürekkep yazı, sert gölge). `center`: şeridin ortası.
+static func draw_ribbon(ci: CanvasItem, text: String, center: Vector2, size: int, fill: Color = GOLD) -> void:
+	var w := width(text, size) + 64.0
+	var h := float(size) * 1.3
+	var sl := h * 0.32
+	var pts := PackedVector2Array([
+		center + Vector2(-w * 0.5 + sl, -h * 0.5), center + Vector2(w * 0.5 + sl, -h * 0.5),
+		center + Vector2(w * 0.5 - sl, h * 0.5), center + Vector2(-w * 0.5 - sl, h * 0.5)])
+	var sh := PackedVector2Array()
+	for q in pts:
+		sh.append(q + Vector2(5.0, 5.0))
+	ci.draw_colored_polygon(sh, Color(0, 0, 0, 0.6))
+	ci.draw_colored_polygon(pts, fill)
+	ci.draw_colored_polygon(PackedVector2Array([pts[0], pts[1], pts[1].lerp(pts[2], 0.45), pts[0].lerp(pts[3], 0.45)]), Color(1, 1, 1, 0.22))
+	var loop := pts.duplicate()
+	loop.append(pts[0])
+	ci.draw_polyline(loop, INK, 4.0)
+	draw_centered(ci, text, center + Vector2(0.0, 1.0), size, INK, false)

@@ -268,7 +268,7 @@ func _draw() -> void:
 	draw_rect(Rect2(0.0, 0.0, _w(), _h()), Color(0.0, 0.0, 0.03, 0.78))
 	ItemView.draw_panel(self, PANEL, "ui_shop_panel")
 	if not Art.draw(self, "ui_shop_title", Rect2(PANEL.position.x + 20.0, PANEL.position.y + 4.0, 320.0, 64.0), _t):
-		GameFont.draw_left(self, "DÜKKÂN", Vector2(PANEL.position.x + 34.0, PANEL.position.y + 40.0), 40, GameFont.YELLOW)
+		MenuStyle.draw_ribbon(self, "DÜKKÂN", Vector2(PANEL.position.x + 150.0, PANEL.position.y + 4.0), 36)
 	GameFont.draw_left(self, "TÜCCAR ESKİ BİR DOSTUN GİBİ GÜLÜMSER", Vector2(PANEL.position.x + 34.0, PANEL.position.y + 70.0), 15, Color(ItemView.DIM, 0.9), false)
 	# Altın (sağ üst)
 	var gold_text := str(player.gold)

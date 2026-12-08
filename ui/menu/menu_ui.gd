@@ -49,14 +49,13 @@ static func mode_color(kind: int) -> Color:
 static func panel(ci: CanvasItem, rect: Rect2, art_key: String = "") -> void:
 	if art_key != "" and Art.draw_nine(ci, art_key, rect):
 		return
-	ci.draw_rect(rect, PANEL_FILL)
-	ci.draw_rect(rect, PANEL_EDGE, false, 2.0)
-	ci.draw_rect(rect.grow(-5.0), Color(PANEL_EDGE, 0.3), false, 1.0)
+	MenuStyle.draw_window(ci, rect, rect.size.y > 260.0 and rect.size.x > 380.0)
 
 
 ## Seçili kutunun nabız gibi atan sarı çerçevesi.
 static func focus_frame(ci: CanvasItem, rect: Rect2, t: float, grow: float = 3.0) -> void:
 	var pulse := 0.65 + 0.35 * sin(t * 7.0)
+	ci.draw_rect(rect.grow(grow + 2.0), Color(MenuStyle.INK, 0.9), false, 3.0)
 	ci.draw_rect(rect.grow(grow), Color(GOLD, pulse), false, 3.0)
 
 

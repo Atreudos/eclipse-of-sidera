@@ -27,9 +27,7 @@ const RARITY_FRAMES := ["ui_rarity_common", "ui_rarity_rare", "ui_rarity_epic", 
 static func draw_panel(ci: CanvasItem, rect: Rect2, art_key: String = "") -> void:
 	if art_key != "" and Art.draw_nine(ci, art_key, rect):
 		return
-	ci.draw_rect(rect, BG)
-	ci.draw_rect(rect, EDGE, false, 2.0)
-	ci.draw_rect(rect.grow(-5.0), Color(EDGE, 0.3), false, 1.0)
+	MenuStyle.draw_window(ci, rect, art_key != "ui_detail_panel")
 
 
 ## Tek eşya kutusu: dolu (rarity renkli çerçeve, simge/harf, yığın sayısı) ya da boş (slot adı soluk).

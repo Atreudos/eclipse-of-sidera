@@ -151,7 +151,7 @@ func _draw() -> void:
 	var cx := PANEL.get_center().x
 	draw_rect(Rect2(0.0, 0.0, _w(), _h()), Color(0.0, 0.0, 0.03, 0.72))
 	MenuUi.panel(self, PANEL, "ui_pause_panel")
-	MenuUi.fit_centered(self, "DURAKLATILDI", Vector2(cx, PANEL.position.y + 58.0), 40, PANEL.size.x - 80.0, MenuUi.GOLD)
+	MenuStyle.draw_ribbon(self, "DURAKLATILDI", Vector2(cx, PANEL.position.y + 4.0), 38)
 	list.draw(self, _t)
 	_draw_message(Vector2(cx, PANEL.position.y + 376.0), PANEL.size.x - 40.0)
 	var note := "KAYIT: %s     Ana menüden odanın başından devam edersin." % GameState.slot.name if GameState.slot != null else "Kayıtsız oturum: ilerleme kaydedilmez."

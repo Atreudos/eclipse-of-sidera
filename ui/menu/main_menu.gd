@@ -298,7 +298,7 @@ func _process(delta: float) -> void:
 		top().on_tick(dt)
 		var target := top().eclipse()
 		_eclipse = _eclipse.lerp(target, 1.0 - exp(-5.0 * dt))
-		_panel_k = move_toward(_panel_k, 1.0 if top().split_panel() else 0.0, dt * 2.2)
+		_panel_k = move_toward(_panel_k, 1.0 if top().split_panel() else 0.0, dt * 3.4)
 	if _layer != null:
 		_layer.modulate.a = minf(_layer.modulate.a + dt / FADE_TIME, 1.0)
 		_layer.queue_redraw()

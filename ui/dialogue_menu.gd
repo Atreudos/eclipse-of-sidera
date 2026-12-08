@@ -186,14 +186,10 @@ func _draw() -> void:
 	var below := 40.0 if _choices.is_empty() else 22.0 + 30.0 * float(_choices.size())
 	var ph := clampf(34.0 + 30.0 * float(maxi(full_lines.size(), 1)) + below, MIN_PANEL_H, PANEL_H)
 	var panel := Rect2(60.0, h - ph - 30.0, w - 120.0, ph)
-	draw_rect(panel, Color(0.05, 0.04, 0.09, 0.95))
-	draw_rect(panel, Color(1.0, 0.76, 0.38, 0.7), false, 2.0)
+	MenuStyle.draw_window(self, panel, false, Color(1.0, 0.76, 0.38))
 	_draw_message(Vector2(w * 0.5, panel.position.y - 44.0))
 	if speaker != "":
-		var tag := Rect2(panel.position.x + 18.0, panel.position.y - 18.0, GameFont.width(speaker, 24) + 28.0, 34.0)
-		draw_rect(tag, Color(0.12, 0.08, 0.16))
-		draw_rect(tag, Color(1.0, 0.76, 0.38, 0.7), false, 2.0)
-		GameFont.draw_centered(self, speaker, tag.get_center(), 24, GameFont.YELLOW)
+		MenuStyle.draw_ribbon(self, speaker, Vector2(panel.position.x + 40.0 + MenuStyle.width(speaker, 26) * 0.5, panel.position.y - 2.0), 26)
 	var text := _text().substr(0, int(shown))
 	var lines := GameFont.wrap(text, 24, panel.size.x - 80.0)
 	var y := panel.position.y + 44.0

@@ -88,7 +88,7 @@ func _draw() -> void:
 		return
 	draw_rect(Rect2(0.0, 0.0, _w(), _h()), Color(0.0, 0.0, 0.03, 0.7))
 	ItemView.draw_panel(self, PANEL)
-	GameFont.draw_centered(self, "YARATIK ÇAĞIR", Vector2(PANEL.get_center().x, PANEL.position.y + 36.0), 34, GameFont.YELLOW)
+	MenuStyle.draw_ribbon(self, "YARATIK ÇAĞIR", Vector2(PANEL.get_center().x, PANEL.position.y + 4.0), 30)
 	for i in ENTRIES.size():
 		var y := PANEL.position.y + 80.0 + float(i) * ROW_H
 		var sel := i == _sel

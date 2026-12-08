@@ -228,7 +228,7 @@ func _draw() -> void:
 		return
 	draw_rect(Rect2(0.0, 0.0, _w(), _h()), Color(0.0, 0.0, 0.03, 0.74))
 	ItemView.draw_panel(self, PANEL)
-	GameFont.draw_left(self, "DENEME MENÜSÜ", Vector2(LIST.position.x, 66.0), 36, GameFont.YELLOW)
+	MenuStyle.draw_ribbon(self, "DENEME MENÜSÜ", Vector2(PANEL.position.x + 230.0, PANEL.position.y + 4.0), 32)
 	var inv := player.inventory
 	var info: Array = [["CAN  ", ItemView.DIM], ["%d/%d" % [player.health, player.stats.int_value("max_health")], ItemView.HEART]]
 	if player.immunity > 0:

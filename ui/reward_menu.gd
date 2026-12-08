@@ -191,7 +191,7 @@ func _draw() -> void:
 	draw_rect(Rect2(0.0, 0.0, _w(), _h()), Color(0.0, 0.0, 0.03, 0.78))
 	ItemView.draw_panel(self, PANEL)
 	if not Art.draw(self, "ui_reward_title", Rect2(PANEL.position.x + 20.0, PANEL.position.y + 2.0, 480.0, 72.0), _t):
-		GameFont.draw_left(self, "ÖDÜL", Vector2(PANEL.position.x + 34.0, PANEL.position.y + 40.0), 40, GameFont.YELLOW)
+		MenuStyle.draw_ribbon(self, "ÖDÜL", Vector2(PANEL.position.x + 130.0, PANEL.position.y + 4.0), 36)
 	GameFont.draw_left(self, "GÖLGE YENİLDİ. BİRİNİ SEÇ; SEÇMEDİĞİN GÖLGE'NİN OLUR.", Vector2(PANEL.position.x + 34.0, PANEL.position.y + 70.0), 15, Color(ItemView.DIM, 0.9), false)
 	for i in _rects.size():
 		_draw_option(i)

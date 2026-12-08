@@ -321,7 +321,7 @@ func _draw() -> void:
 	draw_rect(Rect2(0.0, 0.0, _w(), _h()), Color(0.0, 0.0, 0.03, 0.74))
 	ItemView.draw_panel(self, PANEL, "ui_inv_panel")
 	if not Art.draw(self, "ui_inv_title", Rect2(70.0, 22.0, 320.0, 64.0), _t):
-		GameFont.draw_left(self, "ENVANTER", Vector2(82.0, 62.0), 40, GameFont.YELLOW)
+		MenuStyle.draw_ribbon(self, "ENVANTER", Vector2(PANEL.position.x + 190.0, PANEL.position.y + 4.0), 36)
 	_draw_doll()
 	for cap in _captions:
 		GameFont.draw_centered(self, cap["text"], cap["pos"], 14, Color(ItemView.DIM, 0.95), false)

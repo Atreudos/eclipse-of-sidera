@@ -91,7 +91,7 @@ func on_click(pos: Vector2) -> void:
 
 
 func draw(ci: CanvasItem, t: float) -> void:
-	MenuStyle.draw_centered(ci, "Ayarlar", Vector2(640.0, 90.0), 60, MenuUi.GOLD)
+	MenuStyle.draw_ribbon(ci, "Ayarlar", Vector2(640.0, 80.0), 50)
 	list.draw(ci, t)
 	for i in list.count():
 		var id: String = list.rows[i]["id"]
