@@ -53,6 +53,8 @@ func _emerge() -> void:
 			(enemy as Node2D).global_position = global_position + Vector2(0.0, -34.0)
 		if enemy is ActorBase:
 			(enemy as ActorBase).flash(Color(1.0, 0.95, 0.7), 0.25)
+			(enemy as ActorBase).pop(Vector2(0.6, 1.45))  # ışıktan fırlar gibi uzayıp yerine oturur
+		DustFx.puff(get_parent(), global_position, 0.0, 0.55, Color(color, 0.5))
 		RingFx.spawn(get_parent(), global_position + Vector2(0.0, -24.0), Color(color, 0.9), 10.0, 64.0, 0.3)
 	finished.emit(enemy)
 	queue_free()

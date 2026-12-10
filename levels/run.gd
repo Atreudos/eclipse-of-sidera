@@ -1184,6 +1184,13 @@ func _announce_new_enemies(wave: Array) -> void:
 			hud.announcer.push(hint, GameFont.WHITE, 26, 2.0)
 
 
+## Odanın son düşmanı düşünce: kısa yavaş çekim, kamera yakınlaşması ve ses (başsız çalışmada yavaş çekim yok).
+func _clear_flourish(scale: float, seconds: float) -> void:
+	Hitstop.slowmo(scale, seconds)
+	EventBus.camera_punch.emit(0.045)
+	Sfx.play("slowmo", -8.0)
+
+
 func _on_room_cleared(room: Room) -> void:
 	var next := rooms.get(room.index + 1) as Room
 	if next != null:
@@ -1202,6 +1209,7 @@ func _on_room_cleared(room: Room) -> void:
 			else:
 				_begin_victory()
 		else:
+			_clear_flourish(0.3, 0.6)
 			hud.announcer.push_runs([["GÖLGE YENİLDİ", GameFont.YELLOW]], 58, 2.2)
 			hud.announcer.push_runs([["SUNAKTAN BİR EŞYA SEÇ", GameFont.WHITE]], 32, 2.6)
 			_setup_reward(room)
@@ -1210,6 +1218,7 @@ func _on_room_cleared(room: Room) -> void:
 		if room.puzzle_assisted:
 			hud.announcer.push("KİLİT AÇILDI", GameFont.YELLOW, 52, 1.8)
 	else:
+		_clear_flourish(0.35, 0.45)
 		hud.announcer.push("ODA TEMİZ", GameFont.YELLOW, 58, 1.8)
 		if room.key_needed and not room.key_taken:
 			hud.announcer.push("Kapı kilitli. Odada yazısız garip bir kapı var...", GameFont.WHITE, 28, 3.0)

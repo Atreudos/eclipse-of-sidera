@@ -10,6 +10,7 @@ const NAMES := [
 	"tier_up", "tier_down", "heal", "thrust", "vanish",
 	"eat", "shield_break", "coin", "mirror_crack", "timestop", "timestop_end",
 	"ui_move", "ui_select", "ui_deny", "equip",
+	"jump", "jump_air", "step", "player_death", "heartbeat", "slowmo",
 ]
 const VOICES := 12
 

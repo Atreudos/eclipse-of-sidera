@@ -38,6 +38,9 @@ const WALL_SLIDE_SPEED := 130.0
 const WALL_JUMP_SPEED_X := 380.0
 const WALL_LOCK_TIME := 0.18
 const WALL_COYOTE := 0.1
+## Tek yönlü platformdan aşağı süzülme (S/↓ + Zıpla): platform katmanı bu kadar süre yok sayılır, hafif aşağı itilirsin.
+const DROP_TIME := 0.2
+const DROP_KICK := 150.0
 ## Bu hızdan (px/sn) hızlı inişler ses/toz efekti verir.
 const HARD_LANDING_SPEED := 520.0
 
@@ -171,10 +174,17 @@ var _wall_t := 0.0
 var _wall_sliding := false
 var _wall_fx_t := 0.0
 var _wall_lock := 0.0
+## Platformdan süzülme süresi: sürerken tek yönlü platformlar çarpışmaz.
+var _drop_t := 0.0
 
 var _dash_recharge_t := 0.0
 var _dash_t := 0.0
 var _dash_dir := 1
+## Dash hayalet izi aralığı, koşu adımı mesafesi, kayma tozu aralığı, düşük can kalp atışı sayacı.
+var _ghost_t := 0.0
+var _step_dist := 0.0
+var _skid_t := 0.0
+var _heart_t := 0.0
 
 var _parry_chain_t := 0.0
 var _parry_t := 0.0
@@ -310,13 +320,58 @@ func _physics_process(delta: float) -> void:
 	velocity.x += wind_v
 	move_and_slide()
 	velocity.x -= wind_v
+	if not was_on_floor and is_on_floor() and fall_speed > 150.0 and not dead:
+		pop(Vector2(1.0 + minf(0.06 + fall_speed / 3200.0, 0.3), 1.0 - minf(0.06 + fall_speed / 3200.0, 0.3)))
 	if not was_on_floor and is_on_floor() and fall_speed > HARD_LANDING_SPEED:
 		_on_landed(fall_speed)
 	_post_move(delta)
+	_tick_motion_fx(delta)
 	if intent.interact_pressed and not dead and not Interact.blocked():
 		interacted.emit()
 	intent.clear_edges()
 	queue_redraw()
+
+
+## Koşu adımı sesi/tozu, ters yöne dönerken kayma tozu, dash hayalet izi ve düşük canda kalp atışı.
+func _tick_motion_fx(delta: float) -> void:
+	if dead:
+		return
+	var parent := get_parent()
+	var foot := Vector2(global_position.x, feet_y() - 2.0)
+	var grounded := is_on_floor()
+	var vx := velocity.x
+	# Koşu: her adımda hafif ses ve küçük toz.
+	if state == State.MOVE and grounded and absf(vx) > 120.0:
+		_step_dist += absf(vx) * delta
+		if _step_dist >= 62.0:
+			_step_dist = 0.0
+			Sfx.play("step", -15.0, 1.0, 0.12)
+			DustFx.puff(parent, foot, -signf(vx), 0.12, Color(0.85, 0.82, 0.78, 0.35))
+	else:
+		_step_dist = 0.0
+	# Ters yöne dönerken kayma: ayaklardan öne doğru toz saçılır.
+	_skid_t = maxf(_skid_t - delta, 0.0)
+	if state == State.MOVE and grounded and absf(vx) > 170.0 and intent.move_x * vx < -0.05 and _skid_t <= 0.0:
+		_skid_t = 0.09
+		DustFx.puff(parent, foot, signf(vx), 0.35, Color(0.85, 0.82, 0.78, 0.5))
+		pop(Vector2(0.94, 1.06))
+	# Dash: kısa aralıklarla hayalet izi.
+	if state == State.DASH:
+		_ghost_t -= delta
+		if _ghost_t <= 0.0:
+			_ghost_t = 0.035
+			AfterImage.spawn(self, Color(0.55, 0.82, 1.0, 0.5), 0.22)
+	else:
+		_ghost_t = 0.0
+	# Tek canda kalp atışı: ses ve hafif kırmızı nabız.
+	if health <= 1 and stats.int_value("max_health") > 1 and immunity <= 0 and not GameState.god_mode:
+		_heart_t -= delta
+		if _heart_t <= 0.0:
+			_heart_t = 1.15
+			Sfx.play("heartbeat", -9.0)
+			EventBus.screen_flash.emit(Color(0.8, 0.05, 0.1), 0.16, 0.4)
+	else:
+		_heart_t = 0.0
 
 
 ## Sert iniş: tok ses ve ayak dibinde küçük bir toz halkası.
@@ -337,6 +392,10 @@ func _sync_enemy_collision() -> void:
 		collision_mask &= ~Layers.ENEMY
 	else:
 		collision_mask |= Layers.ENEMY
+	if _drop_t > 0.0:
+		collision_mask &= ~Layers.PLATFORM
+	else:
+		collision_mask |= Layers.PLATFORM
 
 
 ## Dash yapılabilir mi? (şarj var, serbest dash süresi sürüyor ya da deneme modu açık)
@@ -392,8 +451,7 @@ func _process(delta: float) -> void:
 		tint = Color(1.0, 0.88, 0.45, alpha)
 	else:
 		tint = Color(1, 1, 1, alpha)
-	if visual != null:
-		(visual as Node2D).scale.x = facing
+	_apply_visual_scale(facing)
 	anim.play(pick_animation())
 	super._process(delta)
 
@@ -461,6 +519,7 @@ func _tick_timers(delta: float) -> void:
 		_slot_buffer[i] = maxf(_slot_buffer[i] - delta, 0.0)
 	_jump_buffer = maxf(_jump_buffer - delta, 0.0)
 	_wall_lock = maxf(_wall_lock - delta, 0.0)
+	_drop_t = maxf(_drop_t - delta, 0.0)
 	_wall_t = maxf(_wall_t - delta, 0.0)
 	_wall_sliding = false
 	if intent.jump_pressed:
@@ -512,7 +571,9 @@ func _apply_gravity(delta: float) -> void:
 
 func _handle_jump() -> void:
 	if _jump_buffer > 0.0:
-		if _coyote > 0.0:
+		if intent.aim_y > 0.5 and _standing_on_platform():
+			_drop_through()
+		elif _coyote > 0.0:
 			_do_jump()
 			jumped.emit(false)
 		elif _air_jumps_left > 0:
@@ -555,7 +616,32 @@ func _handle_wall() -> void:
 		_jump_buffer = 0.0
 		_coyote = 0.0
 		_jump_cut_done = false
+		pop(Vector2(0.8, 1.22))
+		Sfx.play("jump_air", -7.0, 0.9, 0.05)
 		jumped.emit(true)
+
+
+## Tek yönlü bir platformun üstünde mi duruyorum? (Katı zeminde değil: orada S+Zıpla yine normal zıplar.)
+func _standing_on_platform() -> bool:
+	if not is_on_floor() or _drop_t > 0.0:
+		return false
+	for i in get_slide_collision_count():
+		var c := get_slide_collision(i)
+		var body := c.get_collider() as CollisionObject2D
+		if body != null and (body.collision_layer & Layers.PLATFORM) != 0 and c.get_normal().y < -0.5:
+			return true
+	return false
+
+
+## S/↓ + Zıpla: platformun içinden aşağı süzül (kısa süre platform katmanı yok sayılır).
+func _drop_through() -> void:
+	_drop_t = DROP_TIME
+	_jump_buffer = 0.0
+	_coyote = 0.0
+	velocity.y = maxf(velocity.y, DROP_KICK)
+	pop(Vector2(1.14, 0.88))
+	Sfx.play("step", -9.0, 0.78, 0.05)
+	DustFx.puff(get_parent(), Vector2(global_position.x, feet_y() - 2.0), 0.0, 0.18, Color(0.85, 0.82, 0.78, 0.4))
 
 
 func _do_jump() -> void:
@@ -563,6 +649,8 @@ func _do_jump() -> void:
 	_jump_buffer = 0.0
 	_coyote = 0.0
 	_jump_cut_done = false
+	pop(Vector2(0.82, 1.2))
+	Sfx.play("jump" if is_on_floor() else "jump_air", -8.0, 1.0, 0.06)
 	if is_on_floor():
 		DustFx.puff(get_parent(), Vector2(global_position.x, feet_y() - 2.0), 0.0, 0.2, Color(0.85, 0.82, 0.78, 0.55), "fx_dust_jump")
 
@@ -601,6 +689,8 @@ func _start_dash() -> void:
 	state = State.DASH
 	melee.active = false
 	anim.trigger("dash", stats.value("dash_time"))
+	pop(Vector2(1.32, 0.78))
+	AfterImage.spawn(self, Color(0.55, 0.82, 1.0, 0.55), 0.26)
 	EventBus.dash_used.emit(self)
 	RingFx.spawn(get_parent(), global_position, Color(1, 1, 1, 0.55), 8.0, 38.0, 0.2)
 	if is_on_floor():
@@ -693,6 +783,7 @@ func _do_parry(hb: Hitbox) -> void:
 	state = State.MOVE
 	EventBus.parry_success.emit(self, hb)
 	Hitstop.freeze(0.07)
+	pop(Vector2(0.88, 1.14))
 	EventBus.screen_shake.emit(6.0, 0.2)
 	EventBus.camera_punch.emit(0.03)
 	EventBus.screen_flash.emit(Color(1.0, 0.82, 0.25), 0.2, 0.22)
@@ -819,6 +910,7 @@ func _start_attack(slot: int = 0) -> void:
 	melee.knock_mult = float(a["knock"])
 	melee.active = false
 	anim.trigger("%s%d" % [WeaponDB.anim_prefix(id), _attack_cur + 1], float(a["startup"]) + float(a["active"]) + float(a["recovery"]))
+	pop(Vector2(1.14 + 0.03 * float(_attack_cur), 0.9))
 	var pitch := 1.0 + 0.08 * _attack_cur if id == WeaponDB.SWORD else 1.3 + 0.05 * _attack_cur
 	Sfx.play("slash", -4.0 if id == WeaponDB.SWORD else -7.0, pitch, 0.04)
 	attack_started.emit(_attack_cur)
@@ -1144,6 +1236,7 @@ func _enter_hurt(hitbox: Hitbox) -> void:
 	grant_invulnerability(stats.value("hurt_iframes"))
 	# Hasar alınca zaman YAVAŞLAMAZ (slow-mo sadece vurma/parry hissi içindir): sarsıntı + flash yeter.
 	anim.trigger("hurt", 0.22)
+	pop(Vector2(1.22, 0.8))
 	EventBus.screen_shake.emit(10.0, 0.3)
 	EventBus.camera_kick.emit(Vector2(dir, -0.25), 9.0)
 	EventBus.screen_flash.emit(Color(0.95, 0.15, 0.2), 0.3, 0.35)
@@ -1170,6 +1263,8 @@ func die() -> void:
 	state = State.DEAD
 	melee.active = false
 	anim.trigger("death")
+	Sfx.play("player_death", -3.0)
+	Hitstop.slowmo(0.3, 0.9)
 	EventBus.screen_shake.emit(14.0, 0.5)
 	EventBus.screen_flash.emit(Color(0.95, 0.15, 0.2), 0.4, 0.6)
 

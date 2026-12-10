@@ -646,7 +646,97 @@ def equip():
     return render(0.22, f)
 
 
+def jump():
+    """Zıplama: kısa yükselen 'fiyt' + hafif tok itiş."""
+    lp = Lowpass()
+    phase = [0.0]
+
+    def f(t, _i):
+        freq = 240.0 + 560.0 * min(t / 0.12, 1.0)
+        phase[0] += 2.0 * math.pi * freq / SR
+        tone = math.sin(phase[0]) * decay(t, 0.05) * 0.35
+        air = lp(noise(), 0.05 + 0.3 * min(t / 0.1, 1.0)) * math.sin(math.pi * min(t / 0.12, 1.0)) * 0.55
+        push = sine(95.0, t) * decay(t, 0.03) * 0.5
+        return (tone + air + push) * attack(t, 0.001)
+
+    return render(0.14, f)
+
+
+def jump_air():
+    """Havada ikinci zıplama / duvar sekmesi: daha ince, parıltılı yükseliş."""
+    lp = Lowpass()
+    phase = [0.0]
+
+    def f(t, _i):
+        freq = 520.0 + 900.0 * min(t / 0.1, 1.0)
+        phase[0] += 2.0 * math.pi * freq / SR
+        tone = (math.sin(phase[0]) + 0.35 * math.sin(phase[0] * 2.0)) * decay(t, 0.045) * 0.3
+        air = lp(noise(), 0.12 + 0.4 * min(t / 0.08, 1.0)) * math.sin(math.pi * min(t / 0.1, 1.0)) * 0.4
+        return (tone + air) * attack(t, 0.001)
+
+    return render(0.12, f)
+
+
+def step():
+    """Ayak sesi: kısık, kısa tok tık."""
+    lp = Lowpass()
+
+    def f(t, _i):
+        thud = sine(110.0 + 60.0 * math.exp(-t / 0.01), t) * decay(t, 0.025) * 0.7
+        scuff = lp(noise(), 0.3) * decay(t, 0.02) * 0.45
+        return (thud + scuff) * attack(t, 0.0006)
+
+    return render(0.07, f)
+
+
+def player_death():
+    """Oyuncu ölümü: inen ton + hava kabarması."""
+    lp = Lowpass()
+    phase = [0.0]
+
+    def f(t, _i):
+        freq = 260.0 * math.exp(-t * 2.6) + 40.0
+        phase[0] += 2.0 * math.pi * freq / SR
+        tone = (math.sin(phase[0]) + 0.4 * math.sin(phase[0] * 0.5)) * decay(t, 0.45) * 0.55
+        swell = lp(noise(), 0.03 + 0.05 * (t / 0.9)) * math.sin(math.pi * min(t / 0.9, 1.0)) * 0.8
+        thump = sine(55.0, t) * decay(t, 0.08) * 0.9
+        return (tone + swell + thump) * attack(t, 0.002)
+
+    return render(0.9, f)
+
+
+def heartbeat():
+    """Düşük can: 'lub-dub' kalp atışı."""
+    def f(t, _i):
+        s = 0.0
+        for st, amp in ((0.0, 1.0), (0.17, 0.75)):
+            tt = t - st
+            if tt >= 0.0:
+                s += sine(62.0 - 14.0 * tt, tt) * attack(tt, 0.004) * decay(tt, 0.05) * amp
+        return s
+
+    return render(0.4, f)
+
+
+def slowmo():
+    """Yavaş çekime giriş: alçalan 'vuuum'."""
+    lp = Lowpass()
+    phase = [0.0]
+
+    def f(t, _i):
+        freq = 420.0 * math.exp(-t * 4.0) + 60.0
+        phase[0] += 2.0 * math.pi * freq / SR
+        tone = math.sin(phase[0]) * decay(t, 0.25) * 0.5
+        air = lp(noise(), 0.25 * math.exp(-t * 4.0) + 0.02) * decay(t, 0.3) * 0.6
+        return (tone + air) * attack(t, 0.004)
+
+    return render(0.6, f)
+
+
 if __name__ == "__main__":
+    import sys
+
+    only = set(sys.argv[1:])
     # (ad, üretici, tepe seviyesi)
     for name, gen, peak in [
         ("parry", parry, 0.78), ("hit", hit, 0.85), ("hurt", hurt, 0.85), ("dash", dash, 0.85), ("whiff", whiff, 0.85),
@@ -663,6 +753,11 @@ if __name__ == "__main__":
         ("eat", eat, 0.8), ("shield_break", shield_break, 0.8), ("coin", coin, 0.75),
         ("mirror_crack", mirror_crack, 0.85), ("timestop", timestop, 0.9), ("timestop_end", timestop_end, 0.7),
         ("ui_move", ui_move, 0.6), ("ui_select", ui_select, 0.7), ("ui_deny", ui_deny, 0.7), ("equip", equip, 0.8),
+        # --- hareket ve his cilası (tek tek üretmek için: python3 tools/make_sfx.py jump step ...)
+        ("jump", jump, 0.7), ("jump_air", jump_air, 0.65), ("step", step, 0.6), ("player_death", player_death, 0.85),
+        ("heartbeat", heartbeat, 0.8), ("slowmo", slowmo, 0.8),
     ]:
+        if only and name not in only:
+            continue
         write(name, gen(), peak)
         print("yazıldı:", name + ".wav")

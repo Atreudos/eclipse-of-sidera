@@ -85,6 +85,7 @@ func _run_all() -> void:
 		"ritim_gercek": _test_rhythm_real_fight,
 		"oda_yerlesim": _test_room_layouts,
 		"duvar_sekmesi": _test_wall_jump,
+		"platform_sizma": _test_drop_through,
 		"sinirsiz_matematik": _test_endless_math,
 		"sinirsiz_akis": _test_endless_flow,
 		"oda_dalga": _test_run_waves,
@@ -1508,6 +1509,48 @@ func _test_wall_jump() -> void:
 	p.intent.jump_pressed = false
 	await _frames(150)
 	check(p.is_on_floor(), "sekmeden sonra yere indi")
+
+
+func _test_drop_through() -> void:
+	await _new_world("Platformdan süzülme (S/↓ + Zıpla)")
+	_add_platform(Rect2(500, 560, 300, 20))  # yüzey y = 560, zemin y = 640
+	var p := _spawn_player(650.0)
+	await _frames(15)
+	check(p.is_on_floor() and p.global_position.y > 590.0, "zeminde duruyor (y %.0f)" % p.global_position.y)
+	# 1) Alttan zıpla: platformdan geçip üstüne çık.
+	p.intent.jump_held = true
+	p.intent.jump_pressed = true
+	await _frames(60)
+	check(p.is_on_floor() and p.global_position.y < 560.0, "alttan zıplayınca platformun üstüne çıktı (y %.0f)" % p.global_position.y)
+	# 2) S basılı değilken platformda zıpla = normal zıplama (süzülme yok).
+	p.intent.aim_y = 0.0
+	p.intent.jump_pressed = true
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	check(p.velocity.y < -300.0 and p._drop_t <= 0.0, "S yokken platformda normal zıplar (vy %.0f)" % p.velocity.y)
+	await _frames(70)
+	p.intent.jump_held = false
+	check(p.is_on_floor() and p.global_position.y < 560.0, "tekrar platforma indi (y %.0f)" % p.global_position.y)
+	# 3) S + Zıpla: platformdan aşağı süzül.
+	check(p._standing_on_platform(), "platform üstünde olduğu algılanıyor")
+	p.intent.aim_y = 1.0
+	p.intent.jump_pressed = true
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	check(p._drop_t > 0.0 and p.velocity.y > 100.0, "S+Zıpla süzülmeyi başlatır (vy %.0f, süre %.2f)" % [p.velocity.y, p._drop_t])
+	check((p.collision_mask & Layers.PLATFORM) == 0, "süzülürken platform katmanı yok sayılıyor")
+	await _frames(40)
+	check(p.is_on_floor() and p.global_position.y > 590.0, "platformdan geçip zemine indi (y %.0f)" % p.global_position.y)
+	check((p.collision_mask & Layers.PLATFORM) != 0 and p._drop_t <= 0.0, "iniş sonrası platform katmanı geri geldi")
+	# 4) Katı zeminde S+Zıpla yine normal zıplar (süzülecek bir şey yok).
+	p.intent.aim_y = 1.0
+	p.intent.jump_held = true
+	p.intent.jump_pressed = true
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	check(p.velocity.y < -300.0, "katı zeminde S+Zıpla normal zıplar (vy %.0f)" % p.velocity.y)
+	p.intent.aim_y = 0.0
+	p.intent.jump_held = false
 
 
 func _test_room_layouts() -> void:
@@ -4755,7 +4798,8 @@ func _test_difficulty_run() -> void:
 
 # ------------------------------------------------------------------ kayıt sistemi
 
-const TEST_SAVE_DIR := "user://test_saves"
+## Paralel koşan test parçaları (6 süreç) birbirinin kayıt dosyasını silmesin diye klasör süreç numarasına göre ayrılır.
+var TEST_SAVE_DIR := "user://test_saves_%d" % OS.get_process_id()
 
 
 func _clean_saves() -> void:
@@ -9161,6 +9205,15 @@ func _puzzle_room(kind_name: String, floor_n: int, seed_v: int) -> Room:
 	return room
 
 
+## "toplam" bulmacası testleri için: yıldız sayısı kata göre değişir; değerler 4,4,5,9,2 diye başlar, fazlası 7 ile doldurulur (testte hiç vurulmaz).
+func _sum_values(n: int) -> Array[int]:
+	var start := [4, 4, 5, 9, 2]
+	var out: Array[int] = []
+	for i in n:
+		out.append(int(start[i]) if i < start.size() else 7)
+	return out
+
+
 func _test_puzzles() -> void:
 	await _new_world("Bulmaca odaları: yerleşimler, tarifler, planlama, parry/yıldız/yankı/denge/parkur, kilitli ödül, kırıntı")
 	Story.reset_fallback()
@@ -9371,7 +9424,7 @@ func _test_puzzles() -> void:
 	var roomS := _puzzle_room("sum", 6, 5)
 	var lgs: PuzzleLogic = roomS.puzzle
 	check(lgs.target_sum >= 2 and lgs.values.size() == lgs.stars.size(), "toplam: hedef ve sayılar var")
-	lgs.values = [4, 4, 5, 9, 2]
+	lgs.values = _sum_values(lgs.stars.size())
 	lgs.target_sum = 9
 	for i in lgs.stars.size():
 		lgs.stars[i].label_text = str(lgs.values[i])
@@ -9381,7 +9434,7 @@ func _test_puzzles() -> void:
 	await _frames(2)
 	var roomS2 := _puzzle_room("sum", 6, 6)
 	var lgs2: PuzzleLogic = roomS2.puzzle
-	lgs2.values = [4, 4, 5, 9, 2]
+	lgs2.values = _sum_values(lgs2.stars.size())
 	lgs2.target_sum = 9
 	lgs2.stars[0].on_hit_by(sword)
 	lgs2.stars[2].on_hit_by(sword)
@@ -9390,7 +9443,7 @@ func _test_puzzles() -> void:
 	await _frames(2)
 	var roomS3 := _puzzle_room("sum", 6, 8)
 	var lgs3: PuzzleLogic = roomS3.puzzle
-	lgs3.values = [4, 4, 5, 9, 2]
+	lgs3.values = _sum_values(lgs3.stars.size())
 	lgs3.target_sum = 9
 	lgs3.stars[0].on_hit_by(sword)
 	lgs3.stars[1].on_hit_by(sword)

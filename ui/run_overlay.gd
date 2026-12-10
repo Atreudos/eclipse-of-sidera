@@ -49,7 +49,14 @@ var card_sub := ""
 var card_k := 0.0
 
 var _t := 0.0
-var _dead_t := 0.0
+## Altın sayacı: ekranda gösterilen değer hedefe doğru sayarak akar, alınca sayı "pat" diye büyür.
+var _gold_shown := 0.0
+var _gold_last := 0
+var _gold_pop := 0.0
+## Ölüm ekranı, ölüm sinematiği (yavaş çekim + yaklaşma) bitince açılır: `_dead_t` bu kadar eksiden başlar.
+const DEAD_DELAY := 0.8
+
+var _dead_t := -DEAD_DELAY
 var _victory_t := 0.0
 var _last_usec := 0
 
@@ -68,10 +75,16 @@ func _process(_delta: float) -> void:
 		dt = clampf(float(now - _last_usec) / 1000000.0, 0.0, 0.05)
 	_last_usec = now
 	_t += dt
+	if gold != _gold_last:
+		if gold > _gold_last:
+			_gold_pop = 1.0
+		_gold_last = gold
+	_gold_pop = maxf(_gold_pop - dt * 3.5, 0.0)
+	_gold_shown = move_toward(_gold_shown, float(gold), maxf(30.0, absf(float(gold) - _gold_shown) * 7.0) * dt)
 	if dead:
 		_dead_t += dt
 	else:
-		_dead_t = 0.0
+		_dead_t = -DEAD_DELAY
 	if victory:
 		_victory_t += dt
 	else:
@@ -136,10 +149,15 @@ func _draw_hud_extras(w: float, h: float) -> void:
 			gy = 158.0 if has_wave_line else 128.0
 		var gx := w - MARGIN_RIGHT
 		var coin_t := float(Time.get_ticks_msec()) / 1000.0
-		if not Art.draw(self, "ui_coin_icon", Rect2(gx - 76.0, gy - 14.0, 28.0, 28.0), coin_t):
-			draw_circle(Vector2(gx - 62.0, gy), 9.0, Color(0.55, 0.36, 0.05))
-			draw_circle(Vector2(gx - 62.0, gy), 7.5, Color(1.0, 0.82, 0.2))
-		GameFont.draw_runs_centered(self, [[str(gold), GameFont.YELLOW]], Vector2(gx + 6.0, gy), 26)
+		var pop_s := 1.0 + 0.4 * _gold_pop * _gold_pop
+		var coin_c := Vector2(gx - 62.0, gy)
+		draw_set_transform(coin_c, 0.0, Vector2(pop_s, pop_s))
+		if not Art.draw(self, "ui_coin_icon", Rect2(-14.0, -14.0, 28.0, 28.0), coin_t):
+			draw_circle(Vector2.ZERO, 9.0, Color(0.55, 0.36, 0.05))
+			draw_circle(Vector2.ZERO, 7.5, Color(1.0, 0.82, 0.2))
+		draw_set_transform(Vector2(gx + 6.0, gy), 0.0, Vector2(pop_s, pop_s))
+		GameFont.draw_runs_centered(self, [[str(int(round(_gold_shown))), GameFont.YELLOW]], Vector2.ZERO, 26)
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	if time_stop_k > 0.0:
 		var bw := 260.0
 		var bx := w * 0.5 - bw * 0.5
@@ -368,6 +386,8 @@ func _draw_summary_rows(w: float, y0: float, t: float, show_reached: bool) -> vo
 
 
 func _draw_death(w: float, h: float) -> void:
+	if _dead_t <= 0.0:
+		return
 	var k := clampf(_dead_t / 0.6, 0.0, 1.0)
 	if not Art.draw(self, "ui_death_overlay", Rect2(0.0, 0.0, w, h), _dead_t, Color(1.0, 1.0, 1.0, k), true):
 		draw_rect(Rect2(0.0, 0.0, w, h), Color(0.03, 0.01, 0.06, 0.72 * k))
@@ -381,8 +401,7 @@ func _draw_death(w: float, h: float) -> void:
 	_draw_summary_rows(w, h * 0.47, _dead_t - 0.35, true)
 	var blink := 0.65 + 0.35 * sin(_t * 4.0)
 	var k_hint := clampf((_dead_t - 0.9) / 0.3, 0.0, 1.0)
-	GameFont.draw_runs_centered(self, [["R", GameFont.YELLOW], ["  YENİDEN BAŞLA", GameFont.WHITE]], Vector2(w * 0.5, h * 0.82), 28, k_hint * blink)
-	GameFont.draw_runs_centered(self, [["M", GameFont.YELLOW], ["  ANA MENÜ", GameFont.WHITE]], Vector2(w * 0.5, h * 0.82 + 42.0), 28, k_hint * 0.85)
+	GameFont.draw_runs_centered(self, [["M", GameFont.YELLOW], ["  ANA MENÜ", GameFont.WHITE]], Vector2(w * 0.5, h * 0.82), 28, k_hint * blink)
 
 
 ## 83.4 -> "1:23"

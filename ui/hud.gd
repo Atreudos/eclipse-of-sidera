@@ -40,11 +40,16 @@ var pause_menu: PauseMenu
 ## Kalp / dash çizim katmanı (çizim gelince renk kutularının yerine geçer).
 var hud_art: HudArt
 var _last_health := -1
+## Önceki karedeki dash şarjı: artınca kutu parlayıp büyür, azalınca kısa süre söner (-1 = henüz bilinmiyor).
+var _last_dash := -1
 var _hearts: Array[ColorRect] = []
 var _pips: Array[ColorRect] = []
 var _pip_fills: Array[ColorRect] = []
 var _debug_label: Label
 var _hint_label: Label
+## Alttaki tuş ipucu satırı ilk saniyeler görünür, sonra söner (F3 hata ayıklama açıkken hep görünür).
+var _hint_age := 0.0
+const HINT_SHOW := 30.0
 
 
 func _ready() -> void:
@@ -133,8 +138,8 @@ func _build() -> void:
 	hud_art.name = "HudArt"
 	root.add_child(hud_art)
 
-	_hint_label = _make_label(root, Vector2(24, 682), 14)
-	_hint_label.text = "A/D hareket  Space zıpla  Shift dash  K parry  J / I silahlar  W / S nişan  Tab envanter  R yeniden  F3 debug  F4 deneme modu  F5 eşya menüsü  F odayı temizle"
+	_hint_label = _make_label(root, Vector2(24, 626), 14)
+	_hint_label.text = "A/D hareket  Space zıpla  Shift dash  K parry\nJ / I silahlar  W / S bak  Tab envanter  Esc duraklat\nF3 debug  F4 deneme  F5 eşya menüsü  F odayı temizle"
 	_hint_label.modulate = Color(1, 1, 1, 0.55)
 	rhythm_bar = RhythmBar.new()
 	rhythm_bar.name = "RhythmBar"
@@ -228,7 +233,11 @@ func _make_label(parent: Control, pos: Vector2, font_size: int) -> Label:
 	return l
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
+	_hint_age += delta
+	if _hint_label != null:
+		var fade := 1.0 - clampf((_hint_age - HINT_SHOW) / 2.5, 0.0, 1.0)
+		_hint_label.modulate.a = 0.55 * (1.0 if (_debug_label != null and _debug_label.visible) else fade)
 	if player == null or not is_instance_valid(player):
 		player = get_tree().get_first_node_in_group("player") as Player
 		return
@@ -248,6 +257,7 @@ func _process(_delta: float) -> void:
 		var hi := maxi(player.health, _last_health)
 		for hi_idx in range(lo, mini(hi, _hearts.size())):
 			hud_art.pulse("ui_heart_break" if player.health < _last_health else "ui_heart_gain", hi_idx)
+			_pop_heart(hi_idx, player.health > _last_health)
 	_last_health = player.health
 	var heart_files: Array[String] = []
 	for i in _hearts.size():
@@ -264,6 +274,15 @@ func _process(_delta: float) -> void:
 	hud_art.hearts = heart_files
 	var max_dash := player.stats.int_value("dash_charges")
 	var recharge := player.stats.value("dash_recharge")
+	if _last_dash >= 0 and player.dash_charges != _last_dash:
+		if player.dash_charges > _last_dash:
+			for gi in range(_last_dash, mini(player.dash_charges, _pips.size())):
+				hud_art.flash_pip(gi)
+				_pop_pip(gi, true)
+		else:
+			for si in range(player.dash_charges, mini(_last_dash, _pips.size())):
+				_pop_pip(si, false)
+	_last_dash = player.dash_charges
 	var pip_files: Array[String] = []
 	for i in _pips.size():
 		_pips[i].visible = i < max_dash
@@ -300,6 +319,32 @@ func _process(_delta: float) -> void:
 	if rhythm_bar.meter == null and player.rhythm != null:
 		rhythm_bar.bind(player.rhythm)
 	_debug_label.text = _debug_text()
+
+
+## Yer tutucu kalp kutusu: can değişince "pat" diye büyür ve parlar (çizimler gelince hud_art kendi animasyonunu oynar).
+func _pop_heart(i: int, gain: bool) -> void:
+	if i < 0 or i >= _hearts.size():
+		return
+	var h := _hearts[i]
+	h.pivot_offset = h.size * 0.5
+	h.scale = Vector2.ONE * (1.5 if gain else 1.8)
+	h.modulate = Color(2.2, 2.2, 2.2) if not gain else Color(1.6, 2.0, 1.6)
+	var tw := create_tween().set_parallel(true)
+	tw.tween_property(h, "scale", Vector2.ONE, 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_property(h, "modulate", Color.WHITE, 0.3)
+
+
+## Yer tutucu dash kutusu: şarj dönünce parlayıp büyür ("hazır!"), harcanınca kısa süre daralır. Çizimlerde `HudArt.flash_pip` aynısını yapar.
+func _pop_pip(i: int, gain: bool) -> void:
+	if i < 0 or i >= _pips.size():
+		return
+	var p := _pips[i]
+	p.pivot_offset = p.size * 0.5
+	p.scale = Vector2(1.35, 1.9) if gain else Vector2(0.8, 0.7)
+	p.modulate = Color(2.4, 2.6, 3.0) if gain else Color(0.7, 0.7, 0.8)
+	var tw := create_tween().set_parallel(true)
+	tw.tween_property(p, "scale", Vector2.ONE, 0.28).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_property(p, "modulate", Color.WHITE, 0.28)
 
 
 func _debug_text() -> String:

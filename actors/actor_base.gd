@@ -29,6 +29,14 @@ var anim := ActorAnim.new()
 
 var _flash_mat: ShaderMaterial
 
+## Ezilme/uzama (squash & stretch): görselin ölçek çarpanı; ayaklar sabit kalır, yay gibi 1'e döner.
+var _sq := Vector2.ONE
+var _sq_v := Vector2.ZERO
+var _sq_base := Vector2.ZERO
+var _sq_bottom := 26.0
+const SQ_STIFF := 380.0
+const SQ_DAMP := 20.0
+
 @onready var visual: CanvasItem = get_node_or_null("Visual")
 
 
@@ -55,6 +63,9 @@ func _setup_visual() -> void:
 	if visual == null:
 		return
 	anim.setup(visual, anim_folder(), anim_spec(), _body_bottom(), art_owner())
+	_sq_bottom = _body_bottom()
+	if visual is Node2D:
+		_sq_base = (visual as Node2D).position
 	_flash_mat = ShaderMaterial.new()
 	_flash_mat.shader = FLASH_SHADER
 	_apply_flash_material(visual)
@@ -87,9 +98,37 @@ func body_half_width() -> float:
 	return 14.0
 
 
+## Görseli ani bir ölçeğe getirir, sonra yay gibi eski haline döner. x > 1 ve y < 1 = ezilme, x < 1 ve y > 1 = uzama.
+func pop(scale_to: Vector2) -> void:
+	_sq = Vector2(clampf(scale_to.x, 0.6, 1.5), clampf(scale_to.y, 0.6, 1.5))
+	_sq_v = Vector2.ZERO
+
+
+## Ezilme/uzama yayını ilerletir.
+func _tick_squash(delta: float) -> void:
+	var d := _sq - Vector2.ONE
+	if d.length_squared() < 0.000004 and _sq_v.length_squared() < 0.0004:
+		_sq = Vector2.ONE
+		_sq_v = Vector2.ZERO
+		return
+	var dt := minf(delta, 0.033)
+	_sq_v += (-SQ_STIFF * d - SQ_DAMP * _sq_v) * dt
+	_sq += _sq_v * dt
+
+
+## Görselin ölçeğini ve konumunu yazar: `face` yatay aynalama (+1/-1), ezilme çarpanı ayaklar sabit kalacak şekilde.
+func _apply_visual_scale(face: int) -> void:
+	var v := visual as Node2D
+	if v == null:
+		return
+	v.scale = Vector2(float(face) * _sq.x, _sq.y)
+	v.position = _sq_base + Vector2(0.0, _sq_bottom * (1.0 - _sq.y))
+
+
 func _process(delta: float) -> void:
 	if visual == null:
 		return
+	_tick_squash(delta)
 	flash_t = maxf(flash_t - delta, 0.0)
 	visual.modulate = tint
 	if _flash_mat != null:
@@ -187,6 +226,7 @@ func _hit_feedback(source: Node) -> void:
 
 func _hit_flash() -> void:
 	flash(Color.WHITE, 0.14)
+	pop(Vector2(1.16, 0.86))
 
 
 func die() -> void:

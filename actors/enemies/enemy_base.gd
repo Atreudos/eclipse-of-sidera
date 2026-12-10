@@ -163,7 +163,7 @@ func _slide_off_player() -> void:
 func _process(delta: float) -> void:
 	if visual != null:
 		# Sprite ve yer tutucular SAĞA bakacak şekilde çizilir; facing = -1 aynalar.
-		(visual as Node2D).scale.x = facing if facing != 0 else 1
+		_apply_visual_scale(facing if facing != 0 else 1)
 	if _tell != Tell.NONE:
 		_tell_age += delta
 		if tell_glow != null:

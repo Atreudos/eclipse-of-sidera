@@ -19,13 +19,13 @@ Tasarım ve yol haritası: [`docs/PLAN.md`](docs/PLAN.md)
 | Tuş | İşlev |
 |---|---|
 | A / D veya ← / → | Koş |
-| Space | Zıpla (W artık zıplatmaz: nişan yönü için ayrıldı) |
+| Space | Zıpla (W artık zıplatmaz: nişan yönü için ayrıldı). **S/↓ basılıyken Space**, tek yönlü platformun üstündeyken: platformdan aşağı süzül (katı zeminde normal zıplar) |
 | Shift | Dash |
 | K | Parry |
 | J | **Birinci silah** (yakın dövüş: kılıç ya da yumruk; basılı tutunca kombo sürer) |
 | I | **İkinci silah** (başlangıçta Yumruk). Sapan oyunda kapalı: kodu duruyor (`WeaponDB.sling_enabled`), kullanılmıyor |
 | F3 | Debug paneli (parry penceresi, dash hızı vb. canlı ayar) |
-| R | Yeniden başla (ölünce ya da istediğin an) |
+| R | Yalnız eski test arenasında yeniden başlatır. Koşuda R yok: Esc menüsünde YENİDEN BAŞLA (onaylı), ölünce `M` ana menü |
 | F4 | **Deneme modu (god)**: can düşmez, dash ve parry bekleme yok. Tekrar basınca kapanır, ölüp yeniden başlasan da açık kalır |
 | Tab | **Envanter ekranı**: karakter, slotlar, silahlar, çanta. Oyunu durdurur. Yön tuşları/WASD/fare ile gez; Enter/E/J ya da tıkla: tak, çıkar, ye; **silah kutusunda** Enter = elindeki sıradaki silaha geç. Esc kapatır |
 | F5 | **Eşya menüsü (deneme)**: listeden eşya seçip envantere ekler. Enter/E/J ekle, T yalnız çantaya, G +50 altın, H canı doldur, B +1 bağışıklık kalbi, C hepsini sil, **Y yumruğu ver, U silahları bir seviye yükselt** |
@@ -41,7 +41,7 @@ Altın uyarı = parry'lenebilir. Kırmızı uyarı = parry'lenemez, dash ile ka�
 Aşama 0 ve 1 tamam: hareket, zıplama, dash (i-frame + şarj), 3'lü saldırı kombosu, parry (altın/kırmızı saldırı ayrımı, hitstop, ses), iki düşman tipi (Taurus, Sagitta) ve test arenası.
 Ek olarak: vuruş flaşı + kıvılcım, yumuşak ekran sarsıntısı/kamera tepmesi, hasar/parry ekran flaşı, üst platformlara çıkabilen düşmanlar ve sprite/animasyon altyapısı.
 Dinamik kamera (oyuncuyu yumuşak takip, baktığı yöne önden bakış, hafif zoom-in; dash'te açılır, kombo uzadıkça yaklaşır), fontlu hasar sayıları, 1 sn'lik kombo barı (COMBO yazısı + vuruş/parry/hasar sayaçları) ve ekranı kaplayan parry dalgası + yeni parry sesi.
-Oyun artık **oda sistemiyle** açılıyor (`levels/run.tscn`): odalar sağa doğru dizilir; düşmanlar ışık sütunuyla dalga dalga doğar, hepsi ölünce kapı açılır, sağa geçince kapı arkandan kapanır. Her odanın yerleşimi (platformlar) ve dalgaları tohuma bağlıdır; her 4 katta renk teması değişir. Ölünce özet ekranı çıkar (R ile yeniden başla). Eski test arenası `levels/test_arena.tscn` olarak duruyor.
+Oyun artık **oda sistemiyle** açılıyor (`levels/run.tscn`): odalar sağa doğru dizilir; düşmanlar ışık sütunuyla dalga dalga doğar, hepsi ölünce kapı açılır, sağa geçince kapı arkandan kapanır. Her odanın yerleşimi (platformlar) ve dalgaları tohuma bağlıdır; her 4 katta renk teması değişir. Ölünce özet ekranı çıkar (M ile ana menü). Eski test arenası `levels/test_arena.tscn` olarak duruyor.
 Gövdeler katı: dash düşmanın içinden geçmez (çarpıp durur), birbirinizin başına düşerseniz yana kayarsınız. Kamera yukarı/aşağı da çok az oynar (zıplarken yükselir, düşerken aşağı bakar, sert inişte çöker).
 Vuruş sersemletmesi: kombo yediği sırada düşman saldıramaz (hazırlığı iptal olur). Altın (parry'lenebilir) saldırılar seyrek, kırmızılar (kaçılacak) çoğunlukta; altın saldırıda sarı elmas, kırmızıda sadece kırmızı parıltı var.
 **Scorpius** (3. düşman): mesafe oyunu oynar: fazla yakınsan geri takla atar, rapier menzilinde çok kısa bir altın uyarıyla ışık hızında dürtüp hemen geri çekilir. Bazen sahte dürtüş yapar: erken parry'lersen arkana ışınlanıp sırtından vurur, sakin kalırsan boşa gider. Gerçek dürtüşü tam zamanında parry'lersen 1.5 sn sersemler (tek güvenli hasar fırsatı). 3. odanın 2. dalgasından itibaren dalgalara karışır.
@@ -211,3 +211,11 @@ Kamera ayarları `fx/shake_camera.gd` dosyasının en üstündeki `@export` değ
 - Feneri yanan burç sonraki katlarda dalgalara hep karışır ve her iki katta bir çoğalır (`EnemyRoster.apply_lit`). Kat 1 öğreticisi etkilenmez.
 - Final (kat 12 boss odası): Gölge + 12 burcun hepsi bir arada.
 - Ayarlar: Ses, ekran sarsıntısı, tam ekran (`GameSettings`, `user://settings.cfg`).
+
+## Cila: oyun hissi (his)
+- **Squash & stretch** (`ActorBase.pop`): her aktör bir yay üzerinde sıkışıp uzar; zıplama/iniş/dash/parry/vuruşta oyuncu, vurulunca ve doğarken düşmanlar "pat" diye oturur. Ayak noktası sabit kalır (`Visual` ayaktan ölçeklenir).
+- **Dash izi** (`fx/after_image.gd`): dash boyunca oyuncunun silik, mavi kopyaları geride kalır. Dash'te toz, inişte toz bulutu, koşarken adım tozu/sesi.
+- **Kamera**: `W` / `S` basılıyken kamera yukarı/aşağı bakar ("peek"); kalabalıkta (çok düşman) hafif uzaklaşır; ölünce yavaş çekimle oyuncuya yaklaşıp kararır (ölüm ekranı biraz gecikmeyle gelir ama `overlay.dead` hemen true olur).
+- **Düşük can**: tek kalp kalınca kalp atışı sesi ve kenar vurgusu; can değişince kalp kutusu "pat" diye büyür, dash şarjı dönünce kutusu parlar, altın sayacı yuvarlanarak artar, kat/oda temizlenince küçük bir "temizlendi" gösterisi çıkar.
+- **Platformdan süzülme**: tek yönlü platformun üstündeyken `S`/`↓` + `Space` → platformun içinden aşağı geçersin (0.2 sn platform katmanı yok sayılır; `Player._drop_through`). Katı zeminde S+Space normal zıplar. Test: `platform_sizma`.
+- Yeni sesler (yer tutucu, `tools/make_sfx.py`): jump, jump_air, step, player_death, heartbeat, slowmo.

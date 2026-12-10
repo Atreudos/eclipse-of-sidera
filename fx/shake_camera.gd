@@ -8,7 +8,9 @@ extends Camera2D
 ##  - Dikey takip "çok az" oynar: yerdeyken zemine yerleşir (oyuncu ekranın alt-orta kısmında durur),
 ##    zıplarken yükselişin küçük bir kısmı kadar yukarı, düşerken hızına göre biraz aşağı kayar, sert inişte hafifçe çöker.
 ## ZOOM
-##  - Hafif yakınlaşma (base_zoom). Kombo uzadıkça biraz daha yaklaşır, dash'te hafifçe açılır.
+##  - Hafif yakınlaşma (base_zoom). Kombo uzadıkça biraz daha yaklaşır, dash'te ve kalabalıkta (3+ düşman yakında) hafifçe açılır, oyuncu ölünce yüzüne yaklaşır.
+## BAKIŞ
+##  - Yerde durup W / S basılı tutunca (gecikmeden sonra) kamera yukarı / aşağı kayar: platformları ve tuzakları önceden görmek için.
 ## PATRON ÇERÇEVESİ
 ##  - "boss" grubunda canlı bir patron (Gölge) varsa kamera onu da ekranda tutar: gerekirse patrona doğru kayar,
 ##    patron çok uzaktaysa (örn. karşı duvara tırmandıysa) oyuncuyla birlikte sığsın diye açılır. Oyuncu her zaman öncelikli.
@@ -59,6 +61,16 @@ extends Camera2D
 @export var focus_weight := 0.22
 @export var focus_range := 520.0
 @export var focus_max := 110.0
+## W / S ile bakış: yerde durup yukarı/aşağı tuşuna basılı tutunca kamera bu kadar piksel kayar (gecikmeden sonra).
+@export var peek_up := 130.0
+@export var peek_down := 110.0
+@export var peek_delay := 0.2
+## Kalabalık: oyuncunun etrafında (piksel) bu kadar yakında 3'ten fazla düşman varsa kamera düşman başına bu kadar açılır (en fazla `crowd_max`).
+@export var crowd_range := 640.0
+@export var crowd_step := 0.018
+@export var crowd_max := 0.06
+## Oyuncu ölünce kamera bu kadar yaklaşır (yavaş çekimde yüzüne odaklanır).
+@export var death_zoom := 0.12
 ## Oyuncunun ekran kenarına en fazla bu kadar yaklaşmasına izin verilir.
 @export var screen_margin := Vector2(150.0, 120.0)
 ## Canlı patron (grup "boss") varsa kamera onu da ekranda tutmaya çalışır.
@@ -97,6 +109,8 @@ var _air_dy := 0.0
 var _was_grounded := true
 var _fall_vy := 0.0
 var _zoom_mod := 0.0
+var _peek := 0.0
+var _peek_hold := 0.0
 var _initialized := false
 ## Etkin sınırlar: `bounds`'a yumuşakça kayar, böylece oda değişince kamera sıçramaz.
 var _beff := Rect2(0.0, 0.0, 1280.0, 720.0)
@@ -172,6 +186,8 @@ func snap() -> void:
 	_look_x = _facing() * look_ahead
 	_lead = Vector2.ZERO
 	_focus = Vector2.ZERO
+	_peek = 0.0
+	_peek_hold = 0.0
 	_ref_y = target.global_position.y
 	_air_dy = 0.0
 	_was_grounded = true
@@ -237,12 +253,46 @@ func _zoom_goal() -> float:
 			goal += 0.012 * float(mini(p.combo.events(), 5))
 		if p.state == Player.State.DASH:
 			goal -= 0.05
+		if p.dead:
+			goal += death_zoom
+		else:
+			goal -= _crowd_zoom()
 	# Patron çok uzaktaysa oyuncuyla birlikte sığsın diye açılır (sadece açılır, hiçbir zaman fazladan yaklaşmaz).
 	var boss := _boss_node()
 	if boss != null and target != null:
 		var need := _boss_zoom(target.global_position, boss.global_position)
 		goal = minf(goal, maxf(need, _boss_zoom_floor()))
 	return goal
+
+
+## Oyuncunun yakınında 3'ten fazla canlı düşman varsa kamera biraz açılır (kalabalık dövüşte her şey görünsün).
+func _crowd_zoom() -> float:
+	if target == null or not is_inside_tree():
+		return 0.0
+	var n := 0
+	for e in get_tree().get_nodes_in_group("enemies"):
+		var a := e as Node2D
+		if a == null or (a is ActorBase and (a as ActorBase).dead):
+			continue
+		if a.global_position.distance_to(target.global_position) < crowd_range:
+			n += 1
+	return clampf(crowd_step * float(maxi(n - 2, 0)), 0.0, crowd_max)
+
+
+## W / S bakışı: oyuncu yerde, duruyor ve (menzilli silah yoksa) yukarı/aşağı tuşuna basılı tutuyorsa hedef kayma (piksel; 0 = yok).
+func _peek_goal(grounded: bool, vel: Vector2, dt: float) -> float:
+	var pl := target as Player
+	if pl == null or pl.dead or pl.input_locked or pl.state != Player.State.MOVE or pl.has_ranged_weapon():
+		_peek_hold = 0.0
+		return 0.0
+	var aim := pl.intent.aim_y
+	if grounded and absf(aim) > 0.5 and absf(vel.x) < 40.0:
+		_peek_hold += dt
+		if _peek_hold >= peek_delay:
+			return peek_down if aim > 0.0 else -peek_up
+		return 0.0
+	_peek_hold = 0.0
+	return 0.0
 
 
 ## Canlı patron (grup "boss"); yoksa ya da çerçeveleme kapalıysa null.
@@ -282,7 +332,7 @@ func _total_zoom() -> float:
 ## Hedef kamera merkezi (sınırlar uygulanmadan).
 func _desired() -> Vector2:
 	var pos := target.global_position
-	return Vector2(pos.x + _look_x + _lead.x + _focus.x, _ref_y + vertical_bias + _air_dy + _lead.y + _focus.y)
+	return Vector2(pos.x + _look_x + _lead.x + _focus.x, _ref_y + vertical_bias + _air_dy + _lead.y + _focus.y + _peek)
 
 
 ## Etkin sınırlar hedef sınırlara yumuşakça kayar (oda geçişinde kamera sıçramasın).
@@ -325,6 +375,8 @@ func _follow(dt: float) -> void:
 		clampf(vel.x * velocity_lead, -70.0, 70.0),
 		clampf(vel.y * (fall_look if vel.y > 0.0 else rise_look), -rise_look_max, fall_look_max))
 	_lead = _lead.lerp(lead_goal, 1.0 - exp(-6.0 * dt))
+	# W / S ile bakış (yerde dururken).
+	_peek = lerpf(_peek, _peek_goal(grounded, vel, dt), 1.0 - exp(-4.5 * dt))
 	# Aksiyon odağı: en yakın düşmana doğru azıcık kay.
 	_focus = _focus.lerp(_focus_goal(pos), 1.0 - exp(-4.0 * dt))
 	# Dikey: zemin referansı yerdeyken yavaşça zemine yerleşir; havadayken kamera yükselişin küçük bir kısmı kadar kayar.
