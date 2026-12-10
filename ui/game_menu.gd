@@ -14,6 +14,8 @@ var _msg := ""
 var _msg_good := true
 var _msg_t := 0.0
 var _t := 0.0
+## Son karenin süresi (sn, gerçek zaman): alt sınıflar yumuşak geçişleri (odak büyümesi, açılış) bununla ilerletir.
+var _dt := 0.0
 var _last_usec := 0
 
 
@@ -109,6 +111,7 @@ func _process(_delta: float) -> void:
 	if _last_usec != 0:
 		dt = clampf(float(now - _last_usec) / 1000000.0, 0.0, 0.05)
 	_last_usec = now
+	_dt = dt
 	_t += dt
 	_msg_t = maxf(_msg_t - dt, 0.0)
 	queue_redraw()
