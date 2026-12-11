@@ -108,8 +108,8 @@ var puzzle_assisted := false
 signal puzzle_progress(text: String)
 signal puzzle_solved(shard_total: int)
 
-## Bulmaca bu kadar sn çözülmezse kilit gevşer (ödülsüz): takılan oyuncu yolunu kaybetmesin.
-const PUZZLE_ASSIST_AFTER := 180.0
+## Bulmaca bu kadar sn çözülmezse kilit gevşer (ödülsüz): takılan oyuncu yolunu kaybetmesin. (Bulmacalar zorlaştı: 3 dk -> 4 dk.)
+const PUZZLE_ASSIST_AFTER := 240.0
 const PUZZLE_CLEAR_DELAY := 1.4
 
 var _enemies_root: Node
@@ -248,7 +248,7 @@ func _build_background(width: float, opts: Dictionary = {}) -> void:
 	decor.floor_no = floor_no
 	decor.layout_id = layout_id
 	decor.seed_value = (_rng.randi() if _rng != null else 1) & 0x7fffffff
-	decor.platforms = RoomLayouts.platform_rects(layout_id)
+	decor.platforms = RoomLayouts.fixed_platform_rects(layout_id)  # çöken platformların taş bacağı olmaz
 	# Zemin eşyası: savaş odalarında; Gölge odası, bulmaca ve lobi (ev) dışında. Doğma noktaları ve kapılar boş kalır.
 	decor.furnish = kind == FloorPlan.Kind.COMBAT and not opts.has("puzzle")
 	var clear: Array = [[0.0, 220.0], [width - 300.0, width]]
@@ -291,10 +291,20 @@ func _build_platforms() -> void:
 	body.collision_layer = Layers.PLATFORM
 	body.collision_mask = 0
 	add_child(body)
-	for r in RoomLayouts.platform_rects(layout_id):
+	for r in RoomLayouts.fixed_platform_rects(layout_id):
 		var cs := _add_shape(body, r.position + r.size * 0.5, r.size)
 		cs.one_way_collision = true
 		cs.add_to_group("platforms")
+	# Çöken platformlar (parkur bulmacası): kendi gövdeleri var, üstünde durunca titrer ve düşer.
+	var n_crumble := 0
+	for r in RoomLayouts.crumble_rects(layout_id):
+		var cp := CrumblePlatform.new()
+		cp.name = "Crumble%d" % n_crumble
+		cp.size = r.size
+		cp.color = palette.get("platform", Color(0.4, 0.4, 0.5))
+		cp.position = r.position
+		add_child(cp)
+		n_crumble += 1
 
 
 func _add_shape(body: StaticBody2D, center: Vector2, size: Vector2) -> CollisionShape2D:

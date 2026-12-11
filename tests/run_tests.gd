@@ -9229,29 +9229,39 @@ func _test_puzzles() -> void:
 			var sp := PuzzleLogic.spec_for(f, k)
 			var ok := true
 			match k:
-				"parry": ok = (sp["lanes"] as Array).size() == 1 and int(sp["hits"]) >= 1
-				"stars", "simon": ok = int(sp["stars"]) >= 4 and int(sp["stars"]) <= 7
-				"balance": ok = (sp["lanes"] as Array).size() == 2 and bool(sp["balance"]) and float(sp["window"]) > 3.0
-				"parkur": ok = int(sp["plates"]) == (6 if f < PuzzleLogic.ORDERED_FROM_FLOOR else 7) and float(sp["plate_time"]) >= 11.0 and bool(sp["ordered"]) == (f >= PuzzleLogic.ORDERED_FROM_FLOOR)
-				"mix": ok = (sp["lanes"] as Array).size() == 1 and int(sp["stars"]) >= 4
-				"lights": ok = bool(sp["lights"]) and int(sp["stars"]) >= 5
-				"sum": ok = bool(sp["sum"]) and int(sp["stars"]) >= 5
-				"rhythm": ok = bool(sp["rhythm"]) and float(sp["rhythm_step"]) > 0.5
+				"parry": ok = (sp["lanes"] as Array).size() == (1 if f < 3 else 2) and int(sp["hits"]) >= 2 and float(sp["speed"]) >= 340.0
+				"stars", "simon": ok = int(sp["stars"]) >= 5 and int(sp["stars"]) <= 8 and float(sp["show_step"]) < 0.7
+				"balance": ok = (sp["lanes"] as Array).size() == 2 and bool(sp["balance"]) and float(sp["window"]) > 2.0 and int(sp["hits"]) == (1 if f < 6 else 2)
+				"parkur": ok = int(sp["plates"]) == (6 if f < PuzzleLogic.ORDERED_FROM_FLOOR else 7) and float(sp["plate_time"]) >= 9.0 and float(sp["plate_time"]) <= 16.0 and bool(sp["ordered"]) == (f >= PuzzleLogic.ORDERED_FROM_FLOOR)
+				"mix": ok = (sp["lanes"] as Array).size() == 1 and int(sp["stars"]) >= 6 and int(sp["hits"]) >= 4
+				"lights": ok = bool(sp["lights"]) and int(sp["stars"]) >= 6 and int(sp["picks"]) >= 4
+				"sum": ok = bool(sp["sum"]) and int(sp["stars"]) >= 7 and int(sp["sum_k"]) >= 3
+				"rhythm": ok = bool(sp["rhythm"]) and float(sp["rhythm_step"]) > 0.5 and float(sp["rhythm_step"]) <= 1.2
+				"memory": ok = bool(sp["memory"]) and int(sp["stars"]) >= 6 and float(sp["memory_show"]) <= 3.2
 			check(ok, "kat %d %s: tarif geçerli" % [f, k])
 			check(k in PuzzleLogic.KINDS and PuzzleLogic.KIND_TITLES.has(k), "%s: tür ve başlık tanımlı" % k)
 	check(RoomLayouts.platform_rects("bulmaca_parkur").size() >= 6, "parkur yerleşiminde 6 platform var (plaka sayısı)")
 	check(RoomLayouts.platform_rects("bulmaca_parkur_kule").size() >= 7, "zor parkurda 7 platform var")
 	check(PuzzleLogic.layout_for_kind("parkur", 8) == "bulmaca_parkur" and PuzzleLogic.layout_for_kind("parkur", 9) == "bulmaca_parkur_kule" and PuzzleLogic.layout_for_kind("parry", 12) == "bulmaca_duz", "parkur yerleşimi kata göre")
-	# Erişilebilirlik: zıplama ~105 px yükselir; komşu platformlar arası yükselti <= 90, yatay boşluk <= 170
+	# Parkur: ilk platforma yerden çıkılır; geri kalanı yerden ZIPLAYARAK erişilemez (> 215 px yukarıda: çift zıplama 210) ve
+	# komşular çift zıplamayla aşılır: yükselti <= 140, yatay boşluk 110-280 (dash olmadan çift zıplama ~290 px götürür).
 	for id in ["bulmaca_parkur", "bulmaca_parkur_kule"]:
 		var pr := RoomLayouts.platform_rects(id)
 		var reach_ok := true
-		for i in range(1, pr.size()):
+		var ground_hops := 0
+		for i in pr.size():
+			if RoomLayouts.FLOOR_Y - pr[i].position.y <= 215.0:
+				ground_hops += 1
+			if i == 0:
+				continue
 			var rise := pr[i - 1].position.y - pr[i].position.y
 			var gap := pr[i].position.x - pr[i - 1].end.x
-			if rise > 90.0 or gap > 170.0:
+			if rise > 140.0 or gap > 280.0 or gap < 110.0:
 				reach_ok = false
-		check(reach_ok, "%s: platformlar zıplayarak erişilebilir" % id)
+		check(reach_ok, "%s: platformlar çift zıplamayla erişilebilir (yükselti <= 140, boşluk 110-280)" % id)
+		check(ground_hops == 1, "%s: yalnız ilk platforma yerden çıkılır (%d)" % [id, ground_hops])
+	check(RoomLayouts.crumble_rects("bulmaca_parkur").is_empty() and RoomLayouts.crumble_rects("bulmaca_parkur_kule").size() == 3, "zor parkurda 3 çöken platform, kolayında yok")
+	check(RoomLayouts.fixed_platform_rects("bulmaca_parkur_kule").size() == 4 and RoomLayouts.platform_rects("bulmaca_parkur_kule").size() == 7, "çöken platformlar sabit listede yok, toplam 7")
 	# --- Planlama: her katın 3. odası (sıra 2) bulmaca, kat 1 hariç; tohuma bağlı sabit
 	var run := _start_run(2468, true)
 	await _frames(5)
@@ -9307,21 +9317,44 @@ func _test_puzzles() -> void:
 	sword.faction = "player"
 	_world.add_child(sword)
 	check(not cr.on_hit_by(sword) and not cr.lit, "kristal kılıçla yanmaz")
+	check(int(room.puzzle.spec["hits"]) == 2, "kat 2: kristal 2 parry ister")
 	var shot: Projectile = room.puzzle.towers[0].fire()
 	check(shot.parryable and shot.velocity.x < 0.0, "kule altın mermiyi oyuncuya doğru atar")
+	check(is_equal_approx(absf(shot.velocity.x), float(room.puzzle.spec["speed"])), "mermi hızı tariften gelir")
 	shot.on_parried(p)
 	check(shot.faction == "player" and shot.velocity.x > 0.0, "parry'lenen mermi kuleye geri döner")
-	check(cr.on_hit_by(shot) and cr.lit and room.puzzle.is_solved and not room.reward_chest.locked, "mermi kristali yakar, bulmaca çözülür, sandık açılır")
+	check(cr.on_hit_by(shot) and not cr.lit and not room.puzzle.is_solved, "ilk parry kristali yakmaz (2 vuruş ister)")
+	shot = room.puzzle.towers[0].fire()
+	shot.on_parried(p)
+	check(cr.on_hit_by(shot) and cr.lit and room.puzzle.is_solved and not room.reward_chest.locked, "ikinci parry kristali yakar, bulmaca çözülür, sandık açılır")
 	check(Story.has("shard_f2") and Story.get_flag("shards") == 1, "Yıldız Kırıntısı kazanıldı")
 	await _wait_until_real(func() -> bool: return room.state == Room.State.CLEARED, 4.0)
 	check(room.is_cleared(), "çözülünce oda temizlenir, kapı açılır")
 	check(room.reward_chest.open_by(p), "ödül sandığı açılır")
 	room.queue_free()
 	await _frames(2)
+	# --- Parry, kat 4: iki kule, iki kristal (ikisi de yanmalı)
+	# (Odasız, doğrudan mantık: oda kurulursa çözülünce kırıntı verir ve sayaçları bozar.)
+	var lp2 := PuzzleLogic.new()
+	_world.add_child(lp2)
+	var rng_p2 := RandomNumberGenerator.new()
+	rng_p2.seed = 5
+	lp2.build(PuzzleLogic.spec_for(4, "parry"), rng_p2, 2000.0, "bulmaca_duz")
+	check(lp2.towers.size() == 2 and lp2.crystals.size() == 2 and int(lp2.spec["hits"]) == 2, "parry (kat 4): iki kule, iki kristal, 2 vuruş")
+	for ti in 2:
+		for k in 2:
+			var sh: Projectile = lp2.towers[ti].fire()
+			sh.on_parried(p)
+			lp2.crystals[ti].on_hit_by(sh)
+		if ti == 0:
+			check(lp2.crystals[0].lit and not lp2.is_solved, "parry (kat 4): tek kristal yetmez")
+	check(lp2.is_solved, "parry (kat 4): iki kristal yanınca çözülür")
+	lp2.queue_free()
+	await _frames(2)
 	# --- Yıldız sırası
 	var room2 := _puzzle_room("stars", 5, 8)
 	var lg: PuzzleLogic = room2.puzzle
-	var n_star := clampi(4 + (5 - 1) / 3, 4, 7)  # kat 5: kata göre artan yıldız sayısı
+	var n_star := clampi(5 + (5 - 1) / 3, 5, 8)  # kat 5: kata göre artan yıldız sayısı (6)
 	check(lg.stars.size() == n_star and lg.seq.size() == n_star, "yıldız sırası: kat 5'te %d yıldız, %d adım" % [n_star, n_star])
 	var sorted_seq := lg.seq.duplicate()
 	sorted_seq.sort()
@@ -9365,13 +9398,19 @@ func _test_puzzles() -> void:
 	var room4 := _puzzle_room("balance", 10, 4)
 	var lg4: PuzzleLogic = room4.puzzle
 	check(lg4.crystals.size() == 2 and lg4.towers.size() == 2, "denge: iki kule, iki kristal")
-	var shot_a: Projectile = lg4.towers[0].fire()
-	shot_a.on_parried(p)
-	lg4.crystals[0].on_hit_by(shot_a)
+	var need_b := int(lg4.spec["hits"])
+	check(need_b == 2, "denge: kat 10'da her kristal 2 parry ister")
+	for k in need_b:
+		var shot_a: Projectile = lg4.towers[0].fire()
+		shot_a.on_parried(p)
+		lg4.crystals[0].on_hit_by(shot_a)
+		if k == 0:
+			check(not lg4.crystals[0].lit, "denge: ilk parry kristali yakmaz")
 	check(lg4.crystals[0].lit and not lg4.is_solved, "tek kristal yanınca çözülmez")
-	var shot_b: Projectile = lg4.towers[1].fire()
-	shot_b.on_parried(p)
-	lg4.crystals[1].on_hit_by(shot_b)
+	for k in need_b:
+		var shot_b: Projectile = lg4.towers[1].fire()
+		shot_b.on_parried(p)
+		lg4.crystals[1].on_hit_by(shot_b)
 	check(lg4.is_solved, "ikisi birden yanınca çözülür")
 	room4.queue_free()
 	await _frames(2)
@@ -9486,6 +9525,16 @@ func _test_puzzles() -> void:
 	p.velocity = Vector2.ZERO
 	await _frames(12)
 	check(not lg5.plate_lit[0] and lg5._plate_clock < 0.0, "parkur: süre dolunca plakalar söner")
+	# Zemin yasak: süre işlerken yere inersen plakalar söner (yerden zıplayarak plakalara ulaşılamaz)
+	lg5.plate_lit[0] = true
+	lg5._plate_clock = 6.0
+	p.global_position = room5.to_global(Vector2(lg5.plates[0].x - 250.0, PuzzleLogic.FLOOR_Y - 40.0))
+	p.velocity = Vector2.ZERO
+	await _wait_until_real(func() -> bool: return not lg5.plate_lit[0], 2.0)
+	check(not lg5.plate_lit[0] and lg5._plate_clock < 0.0, "parkur: süre işlerken yere değince plakalar söner")
+	# Süre başlamadan yerde durmak serbest (plaka yanmadı, ceza yok)
+	await _frames(20)
+	check(not lg5.plate_lit[0] and lg5._plate_clock < 0.0, "parkur: süre yokken yerde durmak sorun değil")
 	for i in 6:
 		lg5.plate_lit[i] = true
 	lg5._check_solved()
@@ -9496,6 +9545,11 @@ func _test_puzzles() -> void:
 	var room5b := _puzzle_room("parkur", 12, 4)
 	var lg5b: PuzzleLogic = room5b.puzzle
 	check(lg5b.plates.size() == 7 and bool(lg5b.spec["ordered"]), "sıralı parkur: 7 plaka")
+	var crumbles_n := 0
+	for ch in room5b.get_children():
+		if ch is CrumblePlatform:
+			crumbles_n += 1
+	check(crumbles_n == 3, "sıralı parkur: 3 çöken platform kuruldu")
 	room5b.begin_encounter(0.0)
 	p.global_position = room5b.to_global(lg5b.plates[2]) + Vector2(0.0, -40.0)
 	p.velocity = Vector2.ZERO

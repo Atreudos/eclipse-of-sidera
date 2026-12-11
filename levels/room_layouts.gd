@@ -2,12 +2,14 @@ class_name RoomLayouts
 extends RefCounted
 ## Oda yerleşimleri. Odalar kodla kurulur; burada sadece yerleşim verisi durur.
 ## Koordinatlar oda SOLUNA göre: x sağa doğru, y ekran yüksekliği (zemin yüzeyi y = 640).
-##   platforms: [x, yüzey_y, genişlik]   tek yönlü platform (20 px kalın)
+##   platforms: [x, yüzey_y, genişlik]   tek yönlü platform (20 px kalın); 4. eleman "c" ise ÇÖKEN platform (üstünde durunca düşer)
 ##   spawns:    [x, ayak_y]              düşmanın duracağı yüzey (zemin 640 ya da bir platformun üstü)
+##   hop_gap:   (isteğe bağlı)           iki platform arası en çok yatay boşluk (varsayılan 230; parkurlar daha geniş)
 ## Yeni yerleşim eklemek için LAYOUTS'a bir satır eklemen yeter.
 ##
-## Erişilebilirlik kuralı (testle de denetlenir): her platform, altındaki bir yüzeyden en fazla
-## MAX_RISE yukarıda olmalı (oyuncu çift zıplamayla ~210 px çıkar, ama rahat çıkması için 150).
+## Erişilebilirlik kuralı (testle de denetlenir): zeminden MAX_RISE içinde çıkılan platformlardan başlayıp, her platforma
+## komşu platformlar üzerinden gidilebilmeli (en çok `hop_gap` yatay boşluk, en çok MAX_RISE yukarı; aşağı inmek serbest).
+## Oyuncu çift zıplamayla ~210 px çıkar, ama rahat çıkması için 150.
 
 const FLOOR_Y := 640.0
 const HEIGHT := 720.0
@@ -50,16 +52,20 @@ const LAYOUTS := {
 		"platforms": [],
 		"spawns": [],
 	},
-	# Parkur: sekiz değil altı platformluk zincir; her platformun ortasında basınç plakası durur.
+	# Parkur: altı küçük platform, her birinin ortasında basınç plakası. YALNIZ ilk platforma yerden çıkılır (100 px);
+	# gerisi 90-110 px yükselip alçalan, 220-240 px aralıklı sekilerdir: çift zıplama + koşu şart. Yere değmek plakaları söndürür
+	# (`PuzzleLogic`), yani yerden zıplayarak plakalara ulaşılamaz.
 	"bulmaca_parkur": {
-		"width": 2400,
-		"platforms": [[260, 520, 200], [560, 440, 200], [880, 360, 200], [1220, 440, 200], [1540, 520, 200], [1860, 440, 200]],
+		"width": 2600,
+		"hop_gap": 260,
+		"platforms": [[260, 540, 170], [550, 420, 140], [940, 340, 130], [1290, 410, 130], [1660, 320, 120], [2000, 400, 140]],
 		"spawns": [],
 	},
-	# Zor parkur (kat 9+): yedi platform, iki kez yükselip iner; plakalar SIRAYLA basılır.
+	# Zor parkur (kat 9+): yedi platform, ÜÇÜ ÇÖKER ("c": üstünde 0.55 sn durursan düşer); plakalar SIRAYLA basılır.
 	"bulmaca_parkur_kule": {
-		"width": 2700,
-		"platforms": [[240, 530, 190], [540, 450, 180], [840, 370, 180], [1140, 520, 180], [1440, 440, 180], [1740, 360, 180], [2040, 520, 220]],
+		"width": 2900,
+		"hop_gap": 270,
+		"platforms": [[260, 540, 160], [550, 420, 120, "c"], [900, 330, 120, "c"], [1270, 410, 110], [1620, 310, 110, "c"], [1980, 390, 110], [2350, 300, 130]],
 		"spawns": [],
 	},
 	# Lobi: her katın ilk odası. Düz zemin, platform ve doğma noktası yok; dükkân `shop_x` konumunda durur.
@@ -179,6 +185,36 @@ static func platform_rects(id: String) -> Array[Rect2]:
 	return out
 
 
+## Platform çöken türden mi ("c" işaretli)? `platform_rects` ile aynı sırada.
+static func crumble_flags(id: String) -> Array[bool]:
+	var out: Array[bool] = []
+	for p in get_layout(id)["platforms"]:
+		out.append((p as Array).size() > 3 and str(p[3]) == "c")
+	return out
+
+
+## Sabit (çökmeyen) platformlar: çarpışma, dekor yapısı (bacaklar, kemerler) ve doğma noktaları bunlara göre.
+static func fixed_platform_rects(id: String) -> Array[Rect2]:
+	var out: Array[Rect2] = []
+	var all := platform_rects(id)
+	var flags := crumble_flags(id)
+	for i in all.size():
+		if not flags[i]:
+			out.append(all[i])
+	return out
+
+
+## Çöken platformlar (üstünde durunca düşer, biraz sonra geri gelir).
+static func crumble_rects(id: String) -> Array[Rect2]:
+	var out: Array[Rect2] = []
+	var all := platform_rects(id)
+	var flags := crumble_flags(id)
+	for i in all.size():
+		if flags[i]:
+			out.append(all[i])
+	return out
+
+
 ## Düşman doğma noktaları (oda-yerel, ayak konumu).
 static func spawn_points(id: String) -> Array[Vector2]:
 	var out: Array[Vector2] = []
@@ -197,20 +233,28 @@ static func problems(id: String) -> Array[String]:
 			out.append("%s: platform oda dışına taşıyor %s" % [id, r])
 		if r.position.y < 300.0 or r.position.y > FLOOR_Y - 60.0:
 			out.append("%s: platform yüksekliği uygunsuz %s" % [id, r])
-	# Her platform altındaki bir yüzeyden MAX_RISE içinde, yatayda en çok 230 px uzakta olmalı.
-	for r in plats:
-		var ok := false
-		var rise_floor := FLOOR_Y - r.position.y
-		if rise_floor <= MAX_RISE:
-			ok = true
-		for o in plats:
-			if o == r or o.position.y <= r.position.y:
+	# Erişilebilirlik: zeminden MAX_RISE içinde çıkılanlardan başlayıp komşu platformlara geçilerek bütün platformlara varılmalı.
+	# Geçiş: yatay boşluk <= hop_gap ve hedef kaynaktan en çok MAX_RISE yukarıda (aşağı inmek serbest).
+	var hop := float(get_layout(id).get("hop_gap", 230.0))
+	var reach: Array[bool] = []
+	reach.resize(plats.size())
+	var queue: Array[int] = []
+	for i in plats.size():
+		reach[i] = FLOOR_Y - plats[i].position.y <= MAX_RISE
+		if reach[i]:
+			queue.append(i)
+	while not queue.is_empty():
+		var a: int = queue.pop_back()
+		for j in plats.size():
+			if reach[j]:
 				continue
-			var gap := maxf(maxf(o.position.x - r.end.x, r.position.x - o.end.x), 0.0)
-			if gap <= 230.0 and (o.position.y - r.position.y) <= MAX_RISE:
-				ok = true
-		if not ok:
-			out.append("%s: platforma çıkılamıyor %s" % [id, r])
+			var gap := maxf(maxf(plats[j].position.x - plats[a].end.x, plats[a].position.x - plats[j].end.x), 0.0)
+			if gap <= hop and plats[j].position.y >= plats[a].position.y - MAX_RISE:
+				reach[j] = true
+				queue.append(j)
+	for i in plats.size():
+		if not reach[i]:
+			out.append("%s: platforma çıkılamıyor %s" % [id, plats[i]])
 	# Doğma noktaları bir yüzeyin üstünde olmalı.
 	for s in spawn_points(id):
 		if s.x < 40.0 or s.x > w - 40.0:

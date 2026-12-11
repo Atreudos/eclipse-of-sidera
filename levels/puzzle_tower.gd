@@ -12,6 +12,8 @@ const RANGE_X := 760.0
 ## +1 sağa, -1 sola atar.
 var dir := -1
 var interval := 3.0
+## Merminin hızı (px/sn). Bulmaca tarifi (`spec["speed"]`) kata göre artırır.
+var speed := SPEED
 var active := false
 ## Atışlar arası beklemeye eklenen başlangıç gecikmesi (iki kule aynı anda atmasın).
 var phase := 0.0
@@ -52,7 +54,7 @@ func fire() -> Projectile:
 	var p := PROJECTILE.instantiate() as Projectile
 	get_parent().add_child(p)
 	p.global_position = global_position + Vector2(float(dir) * 26.0, 0.0)
-	p.launch(Vector2(float(dir) * SPEED, 0.0), true, self, 1)
+	p.launch(Vector2(float(dir) * speed, 0.0), true, self, 1)
 	p.lifetime = 4.0
 	shots += 1
 	Sfx.play("shoot", -4.0, 0.9)

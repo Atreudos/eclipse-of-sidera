@@ -98,50 +98,58 @@ static func layout_for_kind(kind_name: String, floor_no: int = 1) -> String:
 ## Tür ve kata göre tarif: {"kind", "lanes": ["L"/"R"], "hits", "balance", "window", "interval", "stars", "grow", "plates", "plate_time"}
 static func spec_for(floor_no: int, kind_name: String) -> Dictionary:
 	var f := clampi(floor_no, 1, 18)
-	var interval := clampf(3.2 - 0.06 * float(f), 2.2, 3.2)
+	var interval := clampf(3.0 - 0.07 * float(f), 1.9, 2.9)
 	var s := {"kind": kind_name, "lanes": [], "hits": 1, "balance": false, "window": 0.0, "interval": interval, "stars": 0, "grow": false, "plates": 0, "plate_time": 0.0}
+	# Zorluk: bir kademe sıkı. Sıralı bulmacalarda yıldız sayısı 5-8, gösterim hızlı, ipucu seyrek; parry'de iki kule ve çok vuruş.
 	match kind_name:
 		"parry":
-			s["lanes"] = ["R"]
-			s["hits"] = 1 if f < 3 else (2 if f < 9 else 3)
+			# Kat 2: tek kule, 2 vuruş. Kat 3+: İKİ kule (sağ + sol), ikisi de yanmalı; kat arttıkça vuruş ve mermi hızı artar.
+			s["lanes"] = ["R"] if f < 3 else ["R", "L"]
+			s["hits"] = 2 if f < 6 else (3 if f < 10 else 4)
+			s["speed"] = clampf(340.0 + 10.0 * float(f), 340.0, 480.0)
 		"stars":
-			s["stars"] = clampi(4 + (f - 1) / 3, 4, 7)
-			s["hint_every"] = 10.0 if f < 4 else 22.0
+			s["stars"] = clampi(5 + (f - 1) / 3, 5, 8)
+			s["hint_every"] = 14.0 if f < 4 else 30.0
+			s["show_step"] = clampf(0.72 - 0.02 * float(f), 0.46, 0.7)
 		"simon":
-			s["stars"] = clampi(4 + (f - 1) / 4, 4, 7)
+			s["stars"] = clampi(5 + (f - 1) / 4, 5, 8)
 			s["grow"] = true
-			s["reverse"] = f >= 4  # TERSTEN: gösterilen sıranın tersini tekrarla
-			s["hint_every"] = 10.0 if f < 4 else 20.0
+			s["reverse"] = f >= 3  # TERSTEN: gösterilen sıranın tersini tekrarla
+			s["hint_every"] = 14.0 if f < 4 else 28.0
+			s["show_step"] = clampf(0.72 - 0.02 * float(f), 0.46, 0.7)
 		"balance":
 			s["lanes"] = ["L", "R"]
 			s["balance"] = true
-			s["window"] = clampf(6.5 - 0.3 * float(f), 3.5, 6.5)
+			s["hits"] = 1 if f < 6 else 2  # kat 6+: her kristal İKİ parry ister, sonra pencere başlar
+			s["window"] = clampf(5.4 - 0.25 * float(f), 2.4, 5.0)
+			s["speed"] = clampf(350.0 + 10.0 * float(f), 350.0, 480.0)
 		"parkur":
 			s["plates"] = 6 if f < ORDERED_FROM_FLOOR else 7
 			s["ordered"] = f >= ORDERED_FROM_FLOOR
-			s["plate_time"] = clampf(16.0 - 0.4 * float(f), 11.0, 16.0) + (3.0 if f >= ORDERED_FROM_FLOOR else 0.0)
+			s["plate_time"] = clampf(12.5 - 0.3 * float(f), 9.0, 12.5) + (3.0 if f >= ORDERED_FROM_FLOOR else 0.0)
 		"lights":
-			s["stars"] = 5 if f < 5 else (6 if f < 9 else 7)
+			s["stars"] = 6 if f < 5 else (7 if f < 9 else 8)
 			s["lights"] = true
 			s["reach"] = 1 if f < 8 else 2  # kat 8+: bir vuruş iki yana İKİ komşuyu çevirir
-			s["picks"] = 3 if f < 5 else 4
+			s["picks"] = 4 if f < 5 else 5
 		"sum":
-			s["stars"] = 6 if f < 8 else 7
+			s["stars"] = 7 if f < 8 else 8
 			s["sum"] = true
-			s["sum_max"] = 9 if f < 6 else 15
-			s["sum_k"] = 3 if f < 8 else 4
+			s["sum_max"] = 12 if f < 6 else 18
+			s["sum_k"] = 3 if f < 6 else (4 if f < 10 else 5)
 		"rhythm":
-			s["stars"] = 6
+			s["stars"] = 7
 			s["rhythm"] = true
-			s["rhythm_step"] = clampf(1.5 - 0.05 * float(f), 0.8, 1.5)
+			s["rhythm_step"] = clampf(1.2 - 0.04 * float(f), 0.6, 1.2)
 		"memory":
-			s["stars"] = clampi(4 + f / 3, 5, 7)
+			s["stars"] = clampi(5 + f / 3, 6, 8)
 			s["memory"] = true
-			s["memory_show"] = clampf(4.2 - 0.2 * float(f), 2.0, 4.0)
+			s["memory_show"] = clampf(3.4 - 0.15 * float(f), 1.4, 3.2)
 		"mix":
 			s["lanes"] = ["L"]
-			s["hits"] = 3
-			s["stars"] = 5 if f < 12 else 6
+			s["hits"] = 4
+			s["stars"] = 6 if f < 12 else 7
+			s["speed"] = clampf(340.0 + 10.0 * float(f), 340.0, 480.0)
 	return s
 
 
@@ -164,6 +172,7 @@ func build(spec_dict: Dictionary, rng: RandomNumberGenerator, room_width: float 
 		tower.name = "Tower" + str(side)
 		tower.dir = 1 if side == "L" else -1
 		tower.interval = float(spec.get("interval", 3.0))
+		tower.speed = float(spec.get("speed", PuzzleTower.SPEED))
 		tower.phase = 1.3 * float(n_lane)
 		tower.position = Vector2(c + sgn * 420.0, MID_Y)
 		add_child(tower)
@@ -181,8 +190,9 @@ func build(spec_dict: Dictionary, rng: RandomNumberGenerator, room_width: float 
 		n_lane += 1
 	var n_star := int(spec.get("stars", 0))
 	if n_star > 0:
-		var x0 := c - 330.0 if lanes.is_empty() else c - 90.0
-		var x1 := c + 330.0 if lanes.is_empty() else c + 420.0
+		var half := 330.0 + 30.0 * float(maxi(n_star - 6, 0))  # 7-8 yıldızda sıra biraz genişler
+		var x0 := c - half if lanes.is_empty() else c - 90.0
+		var x1 := c + half if lanes.is_empty() else c + 420.0
 		for i in n_star:
 			var st := PuzzleTarget.new()
 			st.name = "Star%d" % i
@@ -606,10 +616,11 @@ func _tick_stars(delta: float) -> void:
 		return
 	if _show_t >= 0.0:
 		_show_t += delta
-		var step := int(_show_t / SHOW_STEP)
+		var ss := float(spec.get("show_step", SHOW_STEP))  # kata göre hızlanan gösterim
+		var step := int(_show_t / ss)
 		if step < _show_n:
-			stars[seq[step]].hint_t = SHOW_STEP * 0.9
-		elif _show_t > float(_show_n) * SHOW_STEP + 0.5:
+			stars[seq[step]].hint_t = ss * 0.9
+		elif _show_t > float(_show_n) * ss + 0.5:
 			_show_t = IDLE
 			_idle_t = 0.0
 	else:
@@ -619,9 +630,25 @@ func _tick_stars(delta: float) -> void:
 			_idle_t = 0.0
 
 
+## Parkurda zemin YASAK: süre işlerken yere değersen plakalar söner (yerden zıplayarak plakalara ulaşılamaz).
+const FLOOR_TOUCH := 8.0
+
+
+func _reset_plates(text: String) -> void:
+	_plate_clock = -1.0
+	for i in plate_lit.size():
+		plate_lit[i] = false
+	failed.emit()
+	progress.emit(text)
+	Sfx.play("ui_deny", -4.0)
+
+
 func _tick_plates(delta: float) -> void:
 	if not plates_done():
 		var feet := _player.feet_y()
+		if _plate_clock >= 0.0 and not _player.dead and _player.is_on_floor() and feet > FLOOR_Y - FLOOR_TOUCH:
+			_reset_plates("DÜŞTÜN")
+			return
 		for i in plates.size():
 			if plate_lit[i]:
 				continue
@@ -643,12 +670,7 @@ func _tick_plates(delta: float) -> void:
 	if _plate_clock >= 0.0:
 		_plate_clock -= delta
 		if _plate_clock <= 0.0:
-			_plate_clock = -1.0
-			for i in plate_lit.size():
-				plate_lit[i] = false
-			failed.emit()
-			progress.emit("SÜRE DOLDU")
-			Sfx.play("ui_deny", -4.0)
+			_reset_plates("SÜRE DOLDU")
 
 
 func _draw() -> void:
@@ -676,8 +698,20 @@ func _draw() -> void:
 	elif not is_solved and bool(spec.get("sum", false)):
 		_plaque("HEDEF %d" % target_sum, Vector2(width * 0.5, 120.0), 52, Color(1.0, 0.82, 0.3, 0.95))
 		_plaque("Yakılanların toplamı: %d. Aşarsan hepsi söner." % lit_sum(), Vector2(width * 0.5, 172.0), 22)
+	if not plates.is_empty() and not is_solved:
+		# Zemin yasak: kırmızı uyarı şeridi (süre işlerken parlar) + kural levhası (ilk platformun üstünde).
+		var danger := _plate_clock >= 0.0
+		var pulse := 0.5 + 0.5 * sin(_t * 3.0)
+		draw_rect(Rect2(0.0, FLOOR_Y - 6.0, width, 6.0), Color(1.0, 0.25, 0.2, (0.34 if danger else 0.16) + 0.1 * pulse))
+		draw_rect(Rect2(0.0, FLOOR_Y - 30.0, width, 24.0), Color(1.0, 0.25, 0.2, 0.04 + (0.06 if danger else 0.0)))
+		if not danger and not plate_lit.has(true):
+			_plaque("YERE DEĞME: plakalar söner. Çift zıpla, dash at.", Vector2(plates[0].x + 150.0, 215.0), 22)
 	if _plate_clock >= 0.0:
-		_plaque("%.1f" % _plate_clock, Vector2(width * 0.5, 150.0), 56, Color(1.0, 0.82, 0.3, 0.9))
+		# Süre sayacı oyuncunun üstünde gezer (oda geniş; ortadaki levha çoğu zaman ekranda olmazdı).
+		var cx := width * 0.5
+		if _player != null and is_instance_valid(_player):
+			cx = clampf(to_local(_player.global_position).x, 180.0, width - 180.0)
+		_plaque("%.1f" % _plate_clock, Vector2(cx, 120.0), 56, Color(1.0, 0.82, 0.3, 0.9))
 
 
 ## Duvara gömülü oyma taş levha üstünde yazı (ipuçları ve hedef sayısı).
