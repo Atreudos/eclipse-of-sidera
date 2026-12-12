@@ -5,6 +5,10 @@ extends RefCounted
 ##   platforms: [x, yüzey_y, genişlik]   tek yönlü platform (20 px kalın); 4. eleman "c" ise ÇÖKEN platform (üstünde durunca düşer)
 ##   spawns:    [x, ayak_y]              düşmanın duracağı yüzey (zemin 640 ya da bir platformun üstü)
 ##   hop_gap:   (isteğe bağlı)           iki platform arası en çok yatay boşluk (varsayılan 230; parkurlar daha geniş)
+##   relief:    [[x, h], ...]            (isteğe bağlı) zemin kabartması: x'te zemin h px YUKARIDA (negatif = çukur), aralar kosinüsle yumuşar
+##              (`linear: true` ise düz rampa). İlk nokta x=0, son nokta x=genişlik, uçlarda h=0 ve FLAT_END kadar düz kalmalı (kapılar).
+##              Eğim MAX_SLOPE'u geçemez. Doğma noktası `[x]` (tek eleman) = o x'teki zeminin üstü.
+##   min_floor: (isteğe bağlı)           bu yerleşim en erken bu katta çıkar (varsayılan 1)
 ## Yeni yerleşim eklemek için LAYOUTS'a bir satır eklemen yeter.
 ##
 ## Erişilebilirlik kuralı (testle de denetlenir): zeminden MAX_RISE içinde çıkılan platformlardan başlayıp, her platforma
@@ -17,6 +21,12 @@ const HEIGHT := 720.0
 const CAMERA_HEIGHT := 900.0
 const PLATFORM_H := 20.0
 const MAX_RISE := 150.0
+## Zemin eğimi (dy/dx) en çok bu kadar olabilir (35 derece; CharacterBody2D 45 dereceye kadar yürür).
+const MAX_SLOPE := 0.7
+## Kabartmalı odalarda baş ve son bu kadar px düz kalır (kapılar, kat geçidi, giriş).
+const FLAT_END := 300.0
+## Çukurun en çok derinliği (kamera zeminin altında bu kadar yer bırakır).
+const MAX_DEPTH := 110.0
 
 ## Lobinin ve Gölge arenasının yerleşim adları. `ids()` (savaş odası seçimi) bunları DÖNDÜRMEZ.
 const LOBBY_ID := "lobi"
@@ -135,6 +145,56 @@ const LAYOUTS := {
 		"platforms": [[220, 560, 180], [460, 470, 880], [1400, 560, 180]],
 		"spawns": [[700, 470], [1100, 470], [1500, 560], [900, 640], [1250, 640], [1650, 640]],
 	},
+	# ---- Kabartmalı zeminli odalar (kat 2+): tepe, çukur, basamak, rampa. Kat 1 öğretici düz kalır.
+	# Tepeler: iki yuvarlak tümsek, her birinin üstünde bir sedir.
+	"tepeler": {
+		"width": 2300, "min_floor": 2,
+		"relief": [[0, 0], [320, 0], [560, 80], [800, 80], [1000, 0], [1260, 0], [1520, 90], [1780, 90], [2000, 0], [2300, 0]],
+		"platforms": [[590, 440, 180], [1550, 430, 180]],
+		"spawns": [[660], [740], [1080], [1180], [1600], [1700], [2100], [2220], [670, 440], [1640, 430]],
+	},
+	# Çukur: ortada çöken bir havuz; içinde iki basamaklı sedir.
+	"cukur": {
+		"width": 2000, "min_floor": 2,
+		"relief": [[0, 0], [330, 0], [620, -90], [1380, -90], [1670, 0], [2000, 0]],
+		"platforms": [[820, 580, 170], [1130, 490, 170]],
+		"spawns": [[760], [900], [1100], [1250], [1350], [1780], [1880], [900, 580], [1210, 490]],
+	},
+	# Dalga: sürekli inip çıkan yumuşak zemin.
+	"dalga": {
+		"width": 2300, "min_floor": 2,
+		"relief": [[0, 0], [320, 0], [520, 60], [720, 0], [920, 60], [1120, 0], [1320, 60], [1520, 0], [1720, 60], [1920, 0], [2300, 0]],
+		"platforms": [[1000, 460, 200], [1560, 440, 180]],
+		"spawns": [[520], [720], [920], [1120], [1320], [1520], [1720], [2100], [1100, 460], [1650, 440]],
+	},
+	# Basamaklı tepe: ortaya doğru üç kademe yükselir, tepede geniş bir kemer sedir.
+	"ziggurat": {
+		"width": 2300, "min_floor": 3,
+		"relief": [[0, 0], [320, 0], [560, 70], [800, 70], [1040, 140], [1280, 140], [1520, 70], [1760, 70], [2000, 0], [2300, 0]],
+		"platforms": [[980, 380, 360]],
+		"spawns": [[640], [720], [1100], [1200], [1600], [1680], [2100], [2200], [1100, 380], [1250, 380]],
+	},
+	# Yamaç: yavaşça yükselen uzun bir yokuş, tepede düzlük, sonra sert iniş.
+	"yamac": {
+		"width": 2400, "min_floor": 3,
+		"relief": [[0, 0], [320, 0], [700, 110], [1000, 110], [1300, 170], [1600, 170], [2020, 0], [2400, 0]],
+		"platforms": [[760, 440, 200], [1380, 380, 220], [1720, 420, 160]],
+		"spawns": [[800], [900], [1400], [1500], [2150], [2250], [860, 440], [1480, 380]],
+	},
+	# Vadi: iki sırt arasında derin bir vadi; üstünde dar bir köprü.
+	"vadi": {
+		"width": 2400, "min_floor": 4,
+		"relief": [[0, 0], [320, 0], [560, 100], [760, 100], [1100, -40], [1260, -40], [1600, 100], [1800, 100], [2040, 0], [2400, 0]],
+		"platforms": [[1000, 520, 360]],
+		"spawns": [[620], [700], [1150], [1220], [1650], [1750], [2150], [2250], [1100, 520], [1260, 520]],
+	},
+	# Amfi: basamak basamak inen çukur arena; ortada iki sedir.
+	"amfi": {
+		"width": 2400, "min_floor": 4,
+		"relief": [[0, 0], [320, 0], [520, -50], [740, -50], [940, -100], [1460, -100], [1660, -50], [1880, -50], [2080, 0], [2400, 0]],
+		"platforms": [[1100, 600, 260], [1320, 500, 170]],
+		"spawns": [[600], [1000], [1100], [1200], [1300], [1400], [1780], [2200], [1200, 600], [1400, 500]],
+	},
 }
 
 
@@ -166,8 +226,11 @@ static func width_of(id: String) -> float:
 
 
 ## Rastgele bir yerleşim seçer; bir öncekiyle aynı olmaz.
-static func pick(rng: RandomNumberGenerator, avoid_id: String = "") -> String:
-	var all := ids()
+static func pick(rng: RandomNumberGenerator, avoid_id: String = "", floor_no: int = 99) -> String:
+	var all: Array = []
+	for k in ids():
+		if int(get_layout(k).get("min_floor", 1)) <= floor_no:
+			all.append(k)
 	var options: Array = []
 	for k in all:
 		if k != avoid_id:
@@ -175,6 +238,71 @@ static func pick(rng: RandomNumberGenerator, avoid_id: String = "") -> String:
 	if options.is_empty():
 		options = all
 	return options[rng.randi_range(0, options.size() - 1)]
+
+
+## Yerleşimin zemin kabartması var mı?
+static func has_relief(id: String) -> bool:
+	return get_layout(id).has("relief")
+
+
+## Zemin yüzeyinin y'si (oda-yerel x). Kabartması olmayan yerleşimde her yerde FLOOR_Y.
+static func ground_y(id: String, x: float) -> float:
+	var lay := get_layout(id)
+	if not lay.has("relief"):
+		return FLOOR_Y
+	var pts: Array = lay["relief"]
+	if x <= float(pts[0][0]):
+		return FLOOR_Y - float(pts[0][1])
+	var linear := bool(lay.get("linear", false))
+	for i in range(1, pts.size()):
+		var x1 := float(pts[i][0])
+		if x <= x1:
+			var x0 := float(pts[i - 1][0])
+			var t := (x - x0) / maxf(x1 - x0, 0.001)
+			if not linear:
+				t = (1.0 - cos(PI * t)) * 0.5
+			return FLOOR_Y - lerpf(float(pts[i - 1][1]), float(pts[i][1]), t)
+	return FLOOR_Y - float(pts[pts.size() - 1][1])
+
+
+## Zemin eğimi (mutlak dy/dx) x civarında.
+static func slope_at(id: String, x: float) -> float:
+	if not has_relief(id):
+		return 0.0
+	return absf(ground_y(id, x + 4.0) - ground_y(id, x - 4.0)) / 8.0
+
+
+## (en alçak h, en yüksek h) px, yukarı +. Kabartmasız yerleşimde (0, 0).
+static func relief_range(id: String) -> Vector2:
+	var lo := 0.0
+	var hi := 0.0
+	if has_relief(id):
+		for p in get_layout(id)["relief"]:
+			lo = minf(lo, float(p[1]))
+			hi = maxf(hi, float(p[1]))
+	return Vector2(lo, hi)
+
+
+## Zemin yüzeyinin çizgisi, x = -4 .. genişlik+4 arası `step` aralıkla (çarpışma ve çizim için).
+static func ground_polyline(id: String, step: float = 16.0) -> PackedVector2Array:
+	var w := width_of(id)
+	var out := PackedVector2Array()
+	var x := -4.0
+	while x < w + 4.0:
+		out.append(Vector2(x, ground_y(id, x)))
+		x += step
+	out.append(Vector2(w + 4.0, ground_y(id, w + 4.0)))
+	return out
+
+
+## [x0, x1] aralığındaki en YÜKSEK zemin noktasının y'si (en küçük y): platformun altındaki zeminden en çok ne kadar yükseldiğini ölçer.
+static func ground_top_over(id: String, x0: float, x1: float) -> float:
+	var best := minf(ground_y(id, x0), ground_y(id, x1))
+	var x := x0
+	while x < x1:
+		best = minf(best, ground_y(id, x))
+		x += 10.0
+	return best
 
 
 ## Platformların oda-yerel dikdörtgenleri (yüzey y'si üstte).
@@ -219,7 +347,8 @@ static func crumble_rects(id: String) -> Array[Rect2]:
 static func spawn_points(id: String) -> Array[Vector2]:
 	var out: Array[Vector2] = []
 	for s in get_layout(id)["spawns"]:
-		out.append(Vector2(float(s[0]), float(s[1])))
+		var sx := float(s[0])
+		out.append(Vector2(sx, float(s[1]) if (s as Array).size() > 1 else ground_y(id, sx)))
 	return out
 
 
@@ -231,7 +360,7 @@ static func problems(id: String) -> Array[String]:
 	for r in plats:
 		if r.position.x < 40.0 or r.end.x > w - 40.0:
 			out.append("%s: platform oda dışına taşıyor %s" % [id, r])
-		if r.position.y < 300.0 or r.position.y > FLOOR_Y - 60.0:
+		if r.position.y < 300.0 or r.position.y > ground_top_over(id, r.position.x, r.end.x) - 60.0:
 			out.append("%s: platform yüksekliği uygunsuz %s" % [id, r])
 	# Erişilebilirlik: zeminden MAX_RISE içinde çıkılanlardan başlayıp komşu platformlara geçilerek bütün platformlara varılmalı.
 	# Geçiş: yatay boşluk <= hop_gap ve hedef kaynaktan en çok MAX_RISE yukarıda (aşağı inmek serbest).
@@ -240,7 +369,7 @@ static func problems(id: String) -> Array[String]:
 	reach.resize(plats.size())
 	var queue: Array[int] = []
 	for i in plats.size():
-		reach[i] = FLOOR_Y - plats[i].position.y <= MAX_RISE
+		reach[i] = ground_top_over(id, plats[i].position.x, plats[i].end.x) - plats[i].position.y <= MAX_RISE
 		if reach[i]:
 			queue.append(i)
 	while not queue.is_empty():
@@ -255,14 +384,42 @@ static func problems(id: String) -> Array[String]:
 	for i in plats.size():
 		if not reach[i]:
 			out.append("%s: platforma çıkılamıyor %s" % [id, plats[i]])
+	if has_relief(id):
+		out.append_array(_relief_problems(id, w))
 	# Doğma noktaları bir yüzeyin üstünde olmalı.
 	for s in spawn_points(id):
 		if s.x < 40.0 or s.x > w - 40.0:
 			out.append("%s: doğma noktası oda dışında %s" % [id, s])
-		var on_surface := is_equal_approx(s.y, FLOOR_Y)
+		var on_surface := absf(s.y - ground_y(id, s.x)) < 1.5
 		for r in plats:
 			if is_equal_approx(s.y, r.position.y) and s.x >= r.position.x + 20.0 and s.x <= r.end.x - 20.0:
 				on_surface = true
 		if not on_surface:
 			out.append("%s: doğma noktası havada %s" % [id, s])
+	return out
+
+
+## Kabartma kuralları: x sıralı, uçlarda h=0 ve düz, eğim MAX_SLOPE'u geçmez, çukur MAX_DEPTH'ten derin değil.
+static func _relief_problems(id: String, w: float) -> Array[String]:
+	var out: Array[String] = []
+	var pts: Array = get_layout(id)["relief"]
+	if pts.size() < 3 or not is_zero_approx(float(pts[0][0])) or not is_equal_approx(float(pts[pts.size() - 1][0]), w):
+		out.append("%s: kabartma x=0'dan genişliğe kadar olmalı" % id)
+		return out
+	for i in range(1, pts.size()):
+		if float(pts[i][0]) <= float(pts[i - 1][0]):
+			out.append("%s: kabartma x'e göre artmalı" % id)
+			return out
+	var span := relief_range(id)
+	if span.x < -MAX_DEPTH:
+		out.append("%s: çukur çok derin %s" % [id, span.x])
+	var x := 0.0
+	while x <= w:
+		if (x <= FLAT_END or x >= w - FLAT_END) and not is_equal_approx(ground_y(id, x), FLOOR_Y):
+			out.append("%s: uçlar düz olmalı (x=%d)" % [id, int(x)])
+			break
+		if slope_at(id, x) > MAX_SLOPE:
+			out.append("%s: eğim çok dik (x=%d, %.2f)" % [id, int(x), slope_at(id, x)])
+			break
+		x += 8.0
 	return out

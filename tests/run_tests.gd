@@ -84,6 +84,7 @@ func _run_all() -> void:
 		"ritim_dodge": _test_rhythm_dodge_and_heal,
 		"ritim_gercek": _test_rhythm_real_fight,
 		"oda_yerlesim": _test_room_layouts,
+		"kabartma": _test_terrain,
 		"duvar_sekmesi": _test_wall_jump,
 		"platform_sizma": _test_drop_through,
 		"sinirsiz_matematik": _test_endless_math,
@@ -1573,6 +1574,93 @@ func _test_room_layouts() -> void:
 		last = id
 	check(repeats == 0, "art arda aynı yerleşim gelmiyor")
 	check(seen.size() >= 4, "yerleşimlerin çoğu kullanılıyor (%d çeşit)" % seen.size())
+
+
+func _test_terrain() -> void:
+	await _new_world("Kabartmalı zemin: yükseklik, çarpışma, yürüyüş, düşman tırmanışı, yerleşim seçimi")
+	_world.get_child(0).free()  # düz test zemini yerine odanın kendi zemini
+	var ids := ["tepeler", "cukur", "dalga", "ziggurat", "yamac", "vadi", "amfi"]
+	for id in ids:
+		var probs := RoomLayouts.problems(id)
+		check(RoomLayouts.has_relief(id) and probs.is_empty(), "'%s' kabartmalı ve geçerli %s" % [id, str(probs)])
+	check(is_equal_approx(RoomLayouts.ground_y("tepeler", 680.0), 560.0), "tepeler: tümsek tepesi 80 px yüksek")
+	check(is_equal_approx(RoomLayouts.ground_y("cukur", 1000.0), 730.0), "çukur: taban 90 px alçak")
+	check(is_equal_approx(RoomLayouts.ground_y("tepeler", 100.0), 640.0) and is_equal_approx(RoomLayouts.ground_y("tepeler", 2250.0), 640.0), "uçlar düz (kapılar yerinde)")
+	check(is_equal_approx(RoomLayouts.ground_y("duz", 500.0), 640.0), "kabartmasız yerleşim düz")
+	check(RoomLayouts.slope_at("tepeler", 680.0) < 0.01 and RoomLayouts.slope_at("tepeler", 430.0) > 0.3, "eğim: tepe düz, yamaç eğik")
+	var sp := RoomLayouts.spawn_points("tepeler")
+	check(is_equal_approx(sp[0].y, 560.0) and is_equal_approx(sp[2].y, 640.0), "doğma noktası [x] zemine oturur")
+	# Kat 1 düz kalır; üst katlarda kabartmalı odalar çıkar
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 11
+	var relief_f1 := 0
+	var relief_f6 := 0
+	var last := ""
+	for i in 80:
+		var a := RoomLayouts.pick(rng, last, 1)
+		relief_f1 += 1 if RoomLayouts.has_relief(a) else 0
+		last = a
+	last = ""
+	for i in 80:
+		var b := RoomLayouts.pick(rng, last, 6)
+		relief_f6 += 1 if RoomLayouts.has_relief(b) else 0
+		last = b
+	check(relief_f1 == 0, "kat 1'de kabartmalı yerleşim yok")
+	check(relief_f6 >= 10, "kat 6'da kabartmalı yerleşimler çıkıyor (%d/80)" % relief_f6)
+	# Oda kurulumu
+	var room := Room.new()
+	_world.add_child(room)
+	var enemies := Node2D.new()
+	_world.add_child(enemies)
+	var r2 := RandomNumberGenerator.new()
+	r2.seed = 4
+	room.build(0, 0.0, "tepeler", enemies, r2, [], {"kind": FloorPlan.Kind.COMBAT, "floor": 2, "slot": 3, "left_wall": true})
+	var body := room.get_node("World") as StaticBody2D
+	check(body.get_node_or_null("Ground") is CollisionPolygon2D, "zemin tek çokgen çarpışma")
+	check(room.get_node_or_null("Terrain") is RoomTerrain, "zemin görünümü var")
+	check(is_equal_approx(room.ground_at(680.0), 560.0), "oda zemin yüksekliğini veriyor")
+	check(room.under_platform(430.0, 60.0) and not room.under_platform(1100.0, 60.0), "yokuş 'dolu' sayılır, düz vadi boş")
+	# Oyuncu tümseğin üstünden geçer
+	var p := _spawn_player(120.0)
+	await _frames(40)
+	check(p.is_on_floor(), "kabartmalı odada oyuncu yere basıyor")
+	p.intent.move_x = 1.0
+	var top_y := 9999.0
+	var air_down := 0
+	for i in 330:
+		await _frames(1)
+		top_y = minf(top_y, p.feet_y())
+		if p.global_position.x > 800.0 and p.global_position.x < 1000.0 and not p.is_on_floor():
+			air_down += 1
+	p.intent.move_x = 0.0
+	check(top_y < 568.0 and top_y > 540.0, "tümseğin tepesine çıkıyor (ayak y %.0f, beklenen ~560)" % top_y)
+	check(p.global_position.x > 1300.0, "tümsekten geçiyor (x=%.0f)" % p.global_position.x)
+	check(air_down <= 3, "iniş yokuşunda yerden kopmuyor (%d kare havada)" % air_down)
+	# Zıplayınca tepeden de zıplayabilir
+	p.global_position = Vector2(680.0, 530.0)
+	p.velocity = Vector2.ZERO
+	await _frames(20)
+	check(p.is_on_floor() and absf(p.feet_y() - 560.0) < 4.0, "tümseğin tepesinde duruyor (%.0f)" % p.feet_y())
+	p.intent.jump_pressed = true
+	p.intent.jump_held = true
+	await _frames(6)
+	p.intent.jump_held = false
+	check(p.velocity.y < 0.0 or not p.is_on_floor(), "tümsek üstünden zıplıyor")
+	# Düşman yokuşu tırmanıp oyuncuya ulaşır
+	await _frames(60)
+	p.invulnerable_t = 99.0
+	p.global_position = Vector2(690.0, 530.0)
+	p.velocity = Vector2.ZERO
+	var e := EnemyRoster.ARIES.instantiate() as EnemyBase
+	_world.add_child(e)
+	e.global_position = Vector2(1200.0, 600.0)
+	var best := 9999.0
+	for i in 420:
+		await _frames(1)
+		p.invulnerable_t = 99.0
+		best = minf(best, absf(e.global_position.x - p.global_position.x))
+	check(best < 160.0, "düşman tümseği tırmanıp oyuncuya yaklaşıyor (en yakın %.0f px)" % best)
+	check(e.is_on_floor() or e.dead or best < 160.0, "düşman zeminde")
 
 
 func _test_run_waves() -> void:

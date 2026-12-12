@@ -214,6 +214,13 @@ Kamera ayarları `fx/shake_camera.gd` dosyasının en üstündeki `@export` değ
 - Final (kat 12 boss odası): Gölge + 12 burcun hepsi bir arada.
 - Ayarlar: Ses, ekran sarsıntısı, tam ekran (`GameSettings`, `user://settings.cfg`).
 
+## Kabartmalı zemin (kat 2+)
+- Odalar artık düz zeminli olmak zorunda değil: `RoomLayouts` yerleşimine `"relief": [[x, h], ...]` yazılır (x'te zemin h px yukarıda, negatif = çukur; aralar kosinüsle yumuşar, `"linear": true` düz rampa). Uçlar (ilk/son 300 px) düz kalır (kapılar, kat geçidi). Eğim 0,7'yi (35°) geçemez; `problems()` denetler.
+- Çarpışma tek `CollisionPolygon2D` (`Room._build_solids`), görünüm `RoomTerrain` (taş levha katmanları + temaya göre yosun/kitap/kızıl çatlak/kristal/kıymık). `Room.ground_at(x)` eşya, sandık, kapı yüksekliğini verir; `under_platform` yokuşları da "dolu" sayar.
+- Doğma noktası `[x]` (tek eleman) = o x'teki zemin. Yerleşimde `"min_floor"`: en erken hangi katta çıkacağı (kat 1 düz kalır). `RoomLayouts.pick(rng, kaçın, kat)`.
+- Yeni yerleşimler: `tepeler`, `cukur`, `dalga` (kat 2+), `ziggurat`, `yamac` (kat 3+), `vadi`, `amfi` (kat 4+).
+- `ActorBase`: `floor_snap_length = 14`, `floor_constant_speed = true` (yokuşta kopmasın/yavaşlamasın). Test: `kabartma`. Ekran görüntüsü: `tools/screenshots_rooms.tscn`.
+
 ## Cila: oyun hissi (his)
 - **Squash & stretch** (`ActorBase.pop`): her aktör bir yay üzerinde sıkışıp uzar; zıplama/iniş/dash/parry/vuruşta oyuncu, vurulunca ve doğarken düşmanlar "pat" diye oturur. Ayak noktası sabit kalır (`Visual` ayaktan ölçeklenir).
 - **Dash izi** (`fx/after_image.gd`): dash boyunca oyuncunun silik, mavi kopyaları geride kalır. Dash'te toz, inişte toz bulutu, koşarken adım tozu/sesi.

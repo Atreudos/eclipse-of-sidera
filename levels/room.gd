@@ -158,6 +158,7 @@ func build(room_index: int, x_left: float, layout_name: String, enemies_parent: 
 	rect = Rect2(x_left, 0.0, width, RoomLayouts.HEIGHT)
 	name = "Room%d" % index
 	_build_background(width, opts)
+	_build_terrain(width)
 	_build_solids(width, left_wall)
 	_build_platforms()
 	door = Door.new()
@@ -250,7 +251,7 @@ func _build_background(width: float, opts: Dictionary = {}) -> void:
 	decor.seed_value = (_rng.randi() if _rng != null else 1) & 0x7fffffff
 	decor.platforms = RoomLayouts.fixed_platform_rects(layout_id)  # çöken platformların taş bacağı olmaz
 	# Zemin eşyası: savaş odalarında; Gölge odası, bulmaca ve lobi (ev) dışında. Doğma noktaları ve kapılar boş kalır.
-	decor.furnish = kind == FloorPlan.Kind.COMBAT and not opts.has("puzzle")
+	decor.furnish = kind == FloorPlan.Kind.COMBAT and not opts.has("puzzle") and not RoomLayouts.has_relief(layout_id)
 	var clear: Array = [[0.0, 220.0], [width - 300.0, width]]
 	for sp in layout.get("spawns", []):
 		clear.append([float(sp[0]) - 60.0, float(sp[0]) + 60.0])
@@ -261,8 +262,34 @@ func _build_background(width: float, opts: Dictionary = {}) -> void:
 	decor.build()
 
 
+## Zeminin y'si (oda-yerel x); kabartmasız odalarda hep FLOOR_Y. Eşyalar, sandıklar ve kapılar buraya dizilir.
+func ground_at(x: float) -> float:
+	return RoomLayouts.ground_y(layout_id, x)
+
+
+## Kabartmalı odada zemin görünümü (taş levha katmanları, yüzey süsleri). Kabartma yoksa hiçbir şey eklenmez.
+func _build_terrain(width: float) -> void:
+	if not RoomLayouts.has_relief(layout_id):
+		return
+	var t := RoomTerrain.new()
+	t.name = "Terrain"
+	t.width = width
+	t.layout_id = layout_id
+	t.palette = palette
+	var ti := FloorPlan.THEMES.find(theme_id)
+	t.theme_index = ti if ti >= 0 else mini(index / 3, FloorPlan.THEMES.size() - 1)
+	t.seed_value = (_rng.randi() if _rng != null else 3) & 0x7fffffff
+	add_child(t)
+	t.build()
+
+
 ## `x` (oda yerel) bir platformun yapısının (bacaklar, kemerli galeri) önüne/altına düşüyor mu? Kapı, sandık ve eşyalar buradan uzak durur.
 func under_platform(x: float, margin: float = 70.0) -> bool:
+	# Yokuşlar da "dolu" sayılır: eşya, kapı ve sandık düz zemine konur.
+	if RoomLayouts.has_relief(layout_id):
+		for dx in [-0.5, 0.0, 0.5]:
+			if RoomLayouts.slope_at(layout_id, x + float(dx) * margin) > 0.06:
+				return true
 	for pr in RoomLayouts.platform_rects(layout_id):
 		var r := pr as Rect2
 		if x > r.position.x - margin and x < r.end.x + margin:
@@ -276,8 +303,18 @@ func _build_solids(width: float, left_wall: bool) -> void:
 	body.collision_layer = Layers.WORLD
 	body.collision_mask = 0
 	add_child(body)
-	# Zemin: komşu odalarla birleşsin diye 4 px taşar.
-	_add_shape(body, Vector2(width * 0.5, RoomLayouts.FLOOR_Y + 50.0), Vector2(width + 8.0, 100.0))
+	# Zemin: komşu odalarla birleşsin diye 4 px taşar. Kabartmalı odada tek çokgen (yüzey çizgisi + alt kenar).
+	if RoomLayouts.has_relief(layout_id):
+		var poly := RoomLayouts.ground_polyline(layout_id, 16.0)
+		var bottom := RoomLayouts.CAMERA_HEIGHT + 120.0
+		poly.append(Vector2(width + 4.0, bottom))
+		poly.append(Vector2(-4.0, bottom))
+		var cp := CollisionPolygon2D.new()
+		cp.name = "Ground"
+		cp.polygon = poly
+		body.add_child(cp)
+	else:
+		_add_shape(body, Vector2(width * 0.5, RoomLayouts.FLOOR_Y + 50.0), Vector2(width + 8.0, 100.0))
 	# Tavan
 	_add_shape(body, Vector2(width * 0.5, -WALL_THICKNESS * 0.5), Vector2(width + 8.0, WALL_THICKNESS))
 	# Katın ilk odasının sol duvarı (diğer odalarda sol sınır, öncekinin kapısıdır)

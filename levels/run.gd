@@ -236,7 +236,7 @@ func layout_for(room_index: int) -> String:
 	if int(loc["floor"]) == 1 and int(loc["slot"]) == 1:
 		return FIRST_LAYOUT
 	var avoid := layout_for(room_index - 1) if int(loc["slot"]) > 1 else ""
-	return RoomLayouts.pick(rng_for(room_index, "layout"), avoid)
+	return RoomLayouts.pick(rng_for(room_index, "layout"), avoid, int(loc["floor"]))
 
 
 ## Oda `i`'nin dalgaları: her dalga bir PackedScene dizisi. Lobide dalga yok.
@@ -551,7 +551,7 @@ func _place_props(room: Room, count: int, lo: float = 300.0, hi: float = -1.0) -
 			p.name = "Prop_%d" % i
 			p.kind = str(Prop.KINDS[r.randi() % Prop.KINDS.size()])
 			p.tint = room.palette["accent"]
-			p.position = Vector2(x, RoomLayouts.FLOOR_Y)
+			p.position = Vector2(x, room.ground_at(x))
 			room.add_child(p)
 			break
 
@@ -585,7 +585,7 @@ func _place_secret_door(room: Room, loc: Dictionary) -> void:
 	d.name = "SecretDoor"
 	d.label = ""
 	d.accent = room.palette["accent"]
-	d.position = Vector2(x, RoomLayouts.FLOOR_Y)
+	d.position = Vector2(x, room.ground_at(x))
 	d.set_meta("side_kind", parts[0])
 	if parts.size() > 1:
 		d.set_meta("side_npc", parts[1])
@@ -741,7 +741,7 @@ func _add_chest(room: Room, local_x: float, tag: String, r: RandomNumberGenerato
 	c.floor_no = FloorPlan.tier_of(room.floor_no)
 	c.chest_id = "%s_f%d_s%d" % [tag, room.floor_no, room.slot]
 	c.seed_value = r.randi() % 1000000 + 1
-	c.position = Vector2(local_x, RoomLayouts.FLOOR_Y)
+	c.position = Vector2(local_x, room.ground_at(local_x))
 	room.add_child(c)
 	c.looted.connect(_on_chest_looted)
 	return c
@@ -1511,7 +1511,7 @@ func spawn_demo_enemy(scene_path: String) -> bool:
 		hi = room.rect.end.x - 120.0
 	var x := clampf(player.global_position.x + dir * 340.0, lo, maxf(hi, lo))
 	var host: Node = room if room != null else self
-	var m := SpawnMarker.spawn(host, Vector2(x, RoomLayouts.FLOOR_Y), scene, enemies_root, 0.6)
+	var m := SpawnMarker.spawn(host, Vector2(x, room.ground_at(x - room.rect.position.x) if room != null else RoomLayouts.FLOOR_Y), scene, enemies_root, 0.6)
 	if room != null:
 		m.tuning = room.tuning
 	if scene_path.ends_with("umbra.tscn"):

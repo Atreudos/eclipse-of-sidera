@@ -89,7 +89,8 @@ func _draw_layer(d: Node2D, which: String) -> void:
 				_house_back(d)
 			else:
 				_wall_bricks(d)
-				_floor_tiles(d)
+				if not RoomLayouts.has_relief(layout_id):
+					_floor_tiles(d)
 		"wall":
 			if mode == MODE_HOUSE:
 				_house_wall(d)
@@ -134,7 +135,8 @@ func _wall_bricks(d: Node2D) -> void:
 	d.draw_rect(Rect2(0.0, 0.0, width, h), _pal("wall").darkened(0.4))
 	var base := _pal("wall").lightened(0.13)
 	var mortar := _pal("wall").darkened(0.5)
-	var rows := int(RoomLayouts.FLOOR_Y / BRICK_H) + 1
+	var low_y := RoomLayouts.FLOOR_Y - minf(RoomLayouts.relief_range(layout_id).x, 0.0)
+	var rows := int(low_y / BRICK_H) + 1
 	for r in rows:
 		var y := float(r) * BRICK_H
 		var off := -BRICK_W * 0.5 if r % 2 == 1 else 0.0
@@ -151,7 +153,7 @@ func _wall_bricks(d: Node2D) -> void:
 				d.draw_line(rect.position + Vector2(rect.size.x * 0.3, 2.0), rect.position + Vector2(rect.size.x * 0.5, rect.size.y - 2.0), mortar, 1.0)
 			x += bw
 	# Zeminin altı: zindan toprağı/kaya
-	d.draw_rect(Rect2(0.0, RoomLayouts.FLOOR_Y, width, h - RoomLayouts.FLOOR_Y), _pal("floor").darkened(0.5))
+	d.draw_rect(Rect2(0.0, low_y, width, h - low_y), _pal("floor").darkened(0.5))
 	# Köşe ve üst karartma: duvarın derinliği
 	for i in 8:
 		var a := 0.5 * (1.0 - float(i) / 8.0)
@@ -303,7 +305,7 @@ func _ceiling(d: Node2D) -> void:
 
 
 func _column(d: Node2D, x: float) -> void:
-	var fy := RoomLayouts.FLOOR_Y
+	var fy := RoomLayouts.ground_y(layout_id, x)
 	var top := CEIL_H - 4.0
 	var shaft := _stone(-0.05)
 	# Gövde: üç şeritle yuvarlak görünüm
@@ -699,6 +701,7 @@ func _floor_scatter(d: Node2D) -> void:
 	var n := int(width / 140.0)
 	for i in n:
 		var x := _rng.randf_range(80.0, width - 80.0)
+		fy = RoomLayouts.ground_y(layout_id, x)
 		var r := _rng.randf()
 		if r < 0.3:
 			for j in 4:
@@ -757,7 +760,13 @@ func _barrel(d: Node2D, x: float, base_y: float, k: float, c: Color) -> void:
 ##   - dar (<= 260): sütunun üstündeki kaide
 ##   - geniş: kemerli galeri (sütunlar + kemerler zemine iner)
 func _platform_structure(d: Node2D, r: Rect2) -> void:
-	var fy := RoomLayouts.FLOOR_Y
+	# Kabartmalı zeminde yapı, platformun altındaki EN ALÇAK zemine iner (fazlası zemin katmanının arkasında kalır).
+	var fy := RoomLayouts.ground_y(layout_id, r.position.x)
+	if RoomLayouts.has_relief(layout_id):
+		var xx := r.position.x
+		while xx <= r.end.x:
+			fy = maxf(fy, RoomLayouts.ground_y(layout_id, xx))
+			xx += 20.0
 	var gap := fy - (r.position.y + r.size.y)
 	var slab := _stone(0.0)
 	var top_y := r.position.y

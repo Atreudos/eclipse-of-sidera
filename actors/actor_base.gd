@@ -41,6 +41,9 @@ const SQ_DAMP := 20.0
 
 
 func _ready() -> void:
+	# Yokuş ve kabartmalı zemin: yokuş aşağı inerken yerden kopmasın, yokuş yukarı hız düşmesin.
+	floor_snap_length = 14.0
+	floor_constant_speed = true
 	_setup_visual()
 
 
