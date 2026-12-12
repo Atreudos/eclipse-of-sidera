@@ -23,9 +23,19 @@ func _ready() -> void:
 	GameState.god_mode = true
 	run = RUN.instantiate() as RunController
 	run.seed_value = seed_v
+	# İsteğe bağlı 4. argüman: virgüllü yerleşim listesi → kat f0..f1'deki bulmacasız savaş odalarına sırayla zorlanır (örn. tepeler,cukur,magara).
+	var forced: PackedStringArray = args[3].split(",") if args.size() > 3 else PackedStringArray()
 	run.floors_enabled = true
 	(run.get_node("Player") as Player).scripted = true
 	add_child(run)
+	if not forced.is_empty():
+		var k := 0
+		for f in range(f0, f1 + 1):
+			for sl in range(2, 6):
+				var idx := FloorPlan.index_of(f, sl)
+				if int(run.loc_of(idx)["kind"]) == FloorPlan.Kind.COMBAT and run.puzzle_kind_of(idx) == "":
+					run.dev_layouts[idx] = forced[k % forced.size()]
+					k += 1
 	_go(f0, f1)
 
 
@@ -124,6 +134,7 @@ func _go(f0: int, f1: int) -> void:
 			for i in 30:
 				await get_tree().physics_frame
 			await _fight(BOSS_FRAMES if boss else FIGHT_FRAMES, r2)
+			print("  oda %d (%s) kat %d: %s, yaşayan düşman %d" % [r2.index, r2.layout_id, floor_no, "temizlendi" if r2.is_cleared() else "TEMİZLENMEDİ", get_tree().get_nodes_in_group("enemies").size()])
 			run.skip_room()
 			if r2.key_needed and not r2.key_taken:
 				r2.give_key()
