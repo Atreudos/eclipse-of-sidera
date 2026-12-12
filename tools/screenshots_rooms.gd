@@ -48,6 +48,8 @@ func _run(list: Array) -> void:
 		world.add_child(room)
 		var kind := FloorPlan.Kind.COMBAT
 		var opts := {"kind": kind, "floor": f, "slot": 2, "theme": FloorPlan.theme_of(f), "palette": Room.palette_for_floor(f), "left_wall": true}
+		if layout.begins_with("bulmaca_"):
+			opts["puzzle"] = "parkur" if layout.begins_with("bulmaca_parkur") else "parry"
 		room.build(2 + f * 6, 0.0, layout, enemies, rng, [], opts)
 		var w := RoomLayouts.width_of(layout)
 		var cam := Camera2D.new()
