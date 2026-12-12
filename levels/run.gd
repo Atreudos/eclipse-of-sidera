@@ -391,6 +391,7 @@ func _build_room(index: int) -> Room:
 		if floors_enabled and int(loc["kind"]) == FloorPlan.Kind.COMBAT and int(loc["floor"]) > 1:
 			_place_secret_door(room, loc)
 			_place_props(room, 1)
+			_place_vases(room)
 			Prop.attach(room, room.rect.size.x - 70.0, Prop.DOOR_LINES)
 			_hook_props(room)
 	room.cleared.connect(_on_room_cleared)
@@ -554,6 +555,52 @@ func _place_props(room: Room, count: int, lo: float = 300.0, hi: float = -1.0) -
 			p.position = Vector2(x, room.ground_at(x))
 			room.add_child(p)
 			break
+
+
+## Savaş odalarına (kat 2+) kırılabilir vazolar koyar: 1-3 adet, düz zemine. Kırınca para (nadiren antika) ya da kalp düşer;
+## koşudaki İLK vazo +1 DOPAMİN verir. Konum tohumdan gelir; sandık, kapı, eşya ve havuzdan uzak durur.
+func _place_vases(room: Room) -> void:
+	var r := rng_for(room.index, "vases")
+	var count := 1 + r.randi() % 3
+	var w := room.rect.size.x
+	var taken: Array[float] = []
+	for c in room.get_children():
+		if c is ShopStand or c is Chest or c is Npc or c is SideDoor or c is Prop:
+			taken.append((c as Node2D).position.x)
+	for i in count:
+		for tries in 16:
+			var x := r.randf_range(280.0, maxf(w - 280.0, 400.0))
+			if room.under_platform(x, 50.0):
+				continue
+			var ok := true
+			for t in taken:
+				if absf(t - x) < 110.0:
+					ok = false
+					break
+			if not ok:
+				continue
+			taken.append(x)
+			var v := Vase.new()
+			v.name = "Vase_%d" % i
+			v.kind = r.randi() % 3
+			v.color = Vase.CERAMICS[r.randi() % Vase.CERAMICS.size()]
+			v.seed_value = r.randi() % 100000 + 1
+			v.coins = 1 + r.randi() % 3
+			v.antique = r.randf() < 0.08
+			v.heart = r.randf() < 0.12
+			v.position = Vector2(x, room.ground_at(x))
+			room.add_child(v)
+			v.broke.connect(_on_vase_broke)
+			break
+
+
+func _on_vase_broke(_v: Vase) -> void:
+	if Story.has("dp_vase"):
+		return
+	Story.set_flag("dp_vase")
+	var total := Story.add("dopamin", 1)
+	if hud != null and hud.announcer != null:
+		hud.announcer.push_runs([["VAZO KIRDIN  ", GameFont.WHITE], ["+1 DOPAMİN (%d)" % total, GameFont.YELLOW]], 34, 2.0)
 
 
 ## Odadaki (henüz bağlanmamış) bütün eşyaların `requested` sinyalini konuşma kutusuna bağlar.

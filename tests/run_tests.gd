@@ -85,6 +85,7 @@ func _run_all() -> void:
 		"ritim_gercek": _test_rhythm_real_fight,
 		"oda_yerlesim": _test_room_layouts,
 		"kabartma": _test_terrain,
+		"vazo": _test_vases,
 		"duvar_sekmesi": _test_wall_jump,
 		"platform_sizma": _test_drop_through,
 		"sinirsiz_matematik": _test_endless_math,
@@ -1699,6 +1700,79 @@ func _test_terrain() -> void:
 		best = minf(best, absf(e.global_position.x - p.global_position.x))
 	check(best < 160.0, "düşman tümseği tırmanıp oyuncuya yaklaşıyor (en yakın %.0f px)" % best)
 	check(e.is_on_floor() or e.dead or best < 160.0, "düşman zeminde")
+
+
+func _test_vases() -> void:
+	await _new_world("Kırılabilir vazo: kılıçla kırılır, para/kalp düşer, odalara yerleşir")
+	Story.reset_fallback()
+	var p := _spawn_player(600.0)
+	await _frames(20)
+	var v := Vase.new()
+	v.coins = 2
+	_world.add_child(v)
+	v.global_position = Vector2(650.0, 640.0)
+	var broke_n := [0]
+	var coins_at_break := [0]
+	v.broke.connect(func(_x: Vase) -> void:
+		broke_n[0] += 1
+		for c in _world.get_children():
+			if c is Coin:
+				coins_at_break[0] += 1)
+	p.facing = 1
+	p.intent.attack_pressed = true
+	await _frames(1)
+	await _frames(40)
+	check(not is_instance_valid(v) or v.broken, "kılıç vuruşu vazoyu kırdı")
+	check(broke_n[0] == 1, "kırılma sinyali bir kez geldi")
+	check(coins_at_break[0] == 2, "vazo 2 para düşürdü (%d)" % coins_at_break[0])
+	# Kalp: canı eksikken iyileştirir
+	p.health = maxi(p.stats.int_value("max_health") - 1, 1)
+	var hp_before := p.health
+	var v2 := Vase.new()
+	v2.heart = true
+	v2.coins = 0
+	_world.add_child(v2)
+	v2.global_position = Vector2(900.0, 640.0)
+	v2.shatter()
+	check(p.health == hp_before + 1, "kalpli vazo 1 can yeniler (%d -> %d)" % [hp_before, p.health])
+	# Odalara yerleşim: kat 1 savaş odalarında yok, kat 2+ savaş odalarında 1-3 vazo
+	var run := _start_run(321, true)
+	var r1 := run._build_room(FloorPlan.index_of(1, 2))
+	var n1 := 0
+	for n in r1.get_children():
+		n1 += 1 if n is Vase else 0
+	check(n1 == 0, "kat 1 savaş odasında vazo yok (öğretici bozulmaz)")
+	var in_range := true
+	var any := 0
+	var tested := 0
+	for f in [2, 3, 4, 5, 6, 7, 8]:
+		var idx := FloorPlan.index_of(f, 3)
+		if int(run.loc_of(idx)["kind"]) != FloorPlan.Kind.COMBAT or run.puzzle_kind_of(idx) != "":
+			continue
+		tested += 1
+		var rr := run._build_room(idx)
+		var nv := 0
+		var why := ""
+		for n in rr.get_children():
+			if n is Vase:
+				nv += 1
+				var vx := (n as Vase).position.x
+				if absf((n as Vase).position.y - rr.ground_at(vx)) >= 1.0:
+					why += " y-uyumsuz(%.0f)" % vx
+				if rr.under_platform(vx, 40.0):
+					why += " dolu-yer(%.0f)" % vx
+		if nv > 3:
+			why += " adet=%d" % nv  # (köprü gibi platformlarla dolu odada hiç yer olmayabilir: 0 serbest)
+		if why != "":
+			in_range = false
+			print("    vazo ayrıntı: kat %d oda %s: %s" % [f, rr.layout_id, why])
+		any += nv
+	check(tested >= 3 and in_range and any >= 3, "kat 2+ savaş odalarında en çok 3 vazo, zemine oturur, boş yere (%d oda, %d vazo)" % [tested, any])
+	run._on_vase_broke(null)
+	check(Story.has("dp_vase"), "ilk vazo dopamin bayrağını kurar")
+	var dp := Story.add("dopamin", 0)
+	run._on_vase_broke(null)
+	check(Story.add("dopamin", 0) == dp, "ikinci vazo dopamin vermez")
 
 
 func _test_run_waves() -> void:

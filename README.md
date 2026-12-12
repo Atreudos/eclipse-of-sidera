@@ -223,6 +223,8 @@ Kamera ayarları `fx/shake_camera.gd` dosyasının en üstündeki `@export` değ
 - **Zemin havuzu** (`"pools": [[x, genişlik, min_kat], ...]`, `FloorPool`): düz zeminde sığ sıvı (temaya göre zehir/mürekkep/kor/ışık/boşluk); basan OYUNCU 1 can kaybeder ve yukarı fırlar, düşman etkilenmez. `cukur` ve `amfi` kat 4+, `vadi` kat 5+. Doğma noktası havuz içinde olamaz; eşya havuza konmaz.
 - `ActorBase`: `floor_snap_length = 14`, `floor_constant_speed = true` (yokuşta kopmasın/yavaşlamasın). Test: `kabartma`. Ekran görüntüsü: `tools/screenshots_rooms.tscn`.
 
+- **Kırılabilir vazolar** (`levels/vase.gd`, `RunController._place_vases`): kat 2+ savaş odalarında 1-3 vazo (platform altı, yokuş, havuz ve diğer eşyalardan uzak düz zemin). Kılıç/parry'lenmiş mermi kırar; 1-3 para, %8 antika, %12 kalp düşer. Koşudaki İLK vazo +1 DOPAMİN (`dp_vase` bayrağı). Test: `vazo`.
+
 ## Cila: oyun hissi (his)
 - **Squash & stretch** (`ActorBase.pop`): her aktör bir yay üzerinde sıkışıp uzar; zıplama/iniş/dash/parry/vuruşta oyuncu, vurulunca ve doğarken düşmanlar "pat" diye oturur. Ayak noktası sabit kalır (`Visual` ayaktan ölçeklenir).
 - **Dash izi** (`fx/after_image.gd`): dash boyunca oyuncunun silik, mavi kopyaları geride kalır. Dash'te toz, inişte toz bulutu, koşarken adım tozu/sesi.

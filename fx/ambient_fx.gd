@@ -8,6 +8,8 @@ const THEMES := ["dust", "gold", "ember", "stars", "ash"]
 const RAIN_FLOOR := 4
 
 var theme := "dust"
+## Odanın yerleşimi: kabartmalı zeminde sis zemini izlesin (boşsa düz).
+var layout_id := ""
 var particles: CPUParticles2D = null
 
 
@@ -24,6 +26,7 @@ static func attach(room: Room) -> AmbientFx:
 	var fx := AmbientFx.new()
 	fx.name = "Ambient"
 	fx.theme = "house" if room.kind == FloorPlan.Kind.LOBBY and room.floor_no > 0 else theme_of(room.floor_no)
+	fx.layout_id = room.layout_id
 	room.add_child(fx)
 	fx.build(room.rect.size)
 	return fx
@@ -138,7 +141,7 @@ func _atmosphere(w: float) -> void:
 		fog.name = "Fog"
 		fog.color = FogFx.color_for(theme)
 		add_child(fog)
-		fog.build(w, int(w) + theme.length())
+		fog.build(w, int(w) + theme.length(), layout_id)
 
 
 ## Başta ve sonda saydam, ortada `mid` renginde bir renk geçişi (`start`, `end`: uçlar).

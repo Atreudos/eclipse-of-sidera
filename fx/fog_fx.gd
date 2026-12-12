@@ -25,13 +25,16 @@ static func color_for(kind: String) -> Color:
 			return Color(0.6, 0.64, 0.8, 0.13)
 
 
-func build(width: float, rng_seed: int = 1) -> void:
+## `layout_id` verilirse yer sisi, kabartmalı zeminin yüksekliğini izler.
+func build(width: float, rng_seed: int = 1, layout_id: String = "") -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = rng_seed
 	var fy := RoomLayouts.FLOOR_Y
 	var ground := maxi(int(ceil(width / 520.0)), 2)
 	for i in ground:
-		_add(rng, (float(i) + 0.5) * width / float(ground), fy - rng.randf_range(10.0, 70.0), rng.randf_range(620.0, 980.0), rng.randf_range(110.0, 190.0), 1.0, 5)
+		var gx := (float(i) + 0.5) * width / float(ground)
+		var gy := RoomLayouts.ground_y(layout_id, gx) if layout_id != "" else fy
+		_add(rng, gx, gy - rng.randf_range(10.0, 70.0), rng.randf_range(620.0, 980.0), rng.randf_range(110.0, 190.0), 1.0, 5)
 	var mid := maxi(int(ceil(width / 900.0)), 1)
 	for j in mid:
 		_add(rng, (float(j) + 0.5) * width / float(mid), rng.randf_range(250.0, 420.0), rng.randf_range(800.0, 1300.0), rng.randf_range(160.0, 260.0), 0.55, -3)
