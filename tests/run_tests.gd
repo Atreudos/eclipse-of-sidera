@@ -1590,6 +1590,13 @@ func _test_terrain() -> void:
 	check(RoomLayouts.slope_at("tepeler", 680.0) < 0.01 and RoomLayouts.slope_at("tepeler", 430.0) > 0.3, "eğim: tepe düz, yamaç eğik")
 	var sp := RoomLayouts.spawn_points("tepeler")
 	check(is_equal_approx(sp[0].y, 560.0) and is_equal_approx(sp[2].y, 640.0), "doğma noktası [x] zemine oturur")
+	# Tavan kütlesi: veri, geçerlilik, çarpışma
+	for cid in ["tonoz", "magara", "kemer_salonu"]:
+		var cprobs := RoomLayouts.problems(cid)
+		check(RoomLayouts.has_ceiling(cid) and cprobs.is_empty(), "'%s' tavanlı ve geçerli %s" % [cid, str(cprobs)])
+	check(is_equal_approx(RoomLayouts.ceiling_y("tonoz", 700.0), 100.0) and is_zero_approx(RoomLayouts.ceiling_y("tonoz", 100.0)), "tonoz: tavan 100 px iniyor, uçlar normal")
+	check(RoomLayouts.ground_y("tonoz", 700.0) - RoomLayouts.ceiling_y("tonoz", 700.0) >= RoomLayouts.MIN_CLEAR, "tonoz: zemin-tavan arası yeterli")
+	check(RoomLayouts.ceiling_y("duz", 700.0) == 0.0 and not RoomLayouts.has_ceiling("duz"), "tavansız yerleşimde tavan 0")
 	# Kat 1 düz kalır; üst katlarda kabartmalı odalar çıkar
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 11
@@ -1620,6 +1627,37 @@ func _test_terrain() -> void:
 	check(room.get_node_or_null("Terrain") is RoomTerrain, "zemin görünümü var")
 	check(is_equal_approx(room.ground_at(680.0), 560.0), "oda zemin yüksekliğini veriyor")
 	check(room.under_platform(430.0, 60.0) and not room.under_platform(1100.0, 60.0), "yokuş 'dolu' sayılır, düz vadi boş")
+	var room_c := Room.new()
+	_world.add_child(room_c)
+	var r3 := RandomNumberGenerator.new()
+	r3.seed = 9
+	room_c.build(1, 5000.0, "tonoz", enemies, r3, [], {"kind": FloorPlan.Kind.COMBAT, "floor": 3, "slot": 3, "left_wall": false})
+	check((room_c.get_node("World") as StaticBody2D).get_node_or_null("Ceiling") is CollisionPolygon2D, "tavan kütlesi çarpışma çokgeni")
+	check(room_c.get_node_or_null("Terrain") is RoomTerrain and not (room_c.get_node("World") as StaticBody2D).has_node("Ground"), "tonoz: zemin düz kutu, tavan görünümü var")
+	room_c.queue_free()
+	# Zemin havuzu: kat 4+ çukurda; oyuncu içine basınca hasar alır ve fırlar
+	check(RoomLayouts.pools_for_floor("cukur", 3).is_empty() and RoomLayouts.pools_for_floor("cukur", 4).size() == 1, "çukur havuzu kat 4'ten itibaren")
+	var room_p := Room.new()
+	_world.add_child(room_p)
+	var r4 := RandomNumberGenerator.new()
+	r4.seed = 12
+	room_p.build(2, 9000.0, "cukur", enemies, r4, [], {"kind": FloorPlan.Kind.COMBAT, "floor": 4, "slot": 3, "left_wall": false})
+	var pool := room_p.get_node_or_null("Pool0") as FloorPool
+	check(pool != null and is_equal_approx(pool.position.y, 730.0), "havuz çukur tabanında kuruldu")
+	check(pool != null and room_p.under_platform(1190.0, 30.0), "havuzun üstüne eşya konmaz")
+	var pp := _spawn_player(9000.0 + 1190.0)
+	pp.global_position = Vector2(9000.0 + 1190.0, 700.0)
+	pp.velocity = Vector2.ZERO
+	var hp0 := pp.health
+	await _frames(40)
+	check(pp.health == hp0 - 1, "havuza basan oyuncu 1 can kaybeder (%d -> %d)" % [hp0, pp.health])
+	pp.queue_free()
+	room_p.queue_free()
+	var room_p3 := Room.new()
+	_world.add_child(room_p3)
+	room_p3.build(3, 12000.0, "cukur", enemies, r4, [], {"kind": FloorPlan.Kind.COMBAT, "floor": 3, "slot": 3, "left_wall": false})
+	check(room_p3.get_node_or_null("Pool0") == null, "kat 3'te havuz yok")
+	room_p3.queue_free()
 	# Oyuncu tümseğin üstünden geçer
 	var p := _spawn_player(120.0)
 	await _frames(40)

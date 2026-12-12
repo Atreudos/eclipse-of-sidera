@@ -8,6 +8,10 @@ extends RefCounted
 ##   relief:    [[x, h], ...]            (isteğe bağlı) zemin kabartması: x'te zemin h px YUKARIDA (negatif = çukur), aralar kosinüsle yumuşar
 ##              (`linear: true` ise düz rampa). İlk nokta x=0, son nokta x=genişlik, uçlarda h=0 ve FLAT_END kadar düz kalmalı (kapılar).
 ##              Eğim MAX_SLOPE'u geçemez. Doğma noktası `[x]` (tek eleman) = o x'teki zeminin üstü.
+##   ceiling:   [[x, d], ...]            (isteğe bağlı) tavan kütlesi: x'te tavan d px AŞAĞIDA (0 = normal tavan); relief gibi yumuşar.
+##              Uçlar düz (0) kalır. Zemin ile tavan arası en az MIN_CLEAR, platform ile tavan arası en az MIN_HEAD olmalı.
+##   pools:     [[x, genişlik, min_kat], ...] (isteğe bağlı) zemin havuzu (`FloorPool`): düz zeminde sığ sıvı, oyuncuya hasar verir.
+##              min_kat verilmezse 4. katta başlar. Doğma noktası havuzun içinde olamaz.
 ##   min_floor: (isteğe bağlı)           bu yerleşim en erken bu katta çıkar (varsayılan 1)
 ## Yeni yerleşim eklemek için LAYOUTS'a bir satır eklemen yeter.
 ##
@@ -27,6 +31,10 @@ const MAX_SLOPE := 0.7
 const FLAT_END := 300.0
 ## Çukurun en çok derinliği (kamera zeminin altında bu kadar yer bırakır).
 const MAX_DEPTH := 110.0
+## Tavan kütlesinin en çok inişi, zemin-tavan arası en az açıklık, platform yüzeyi-tavan arası en az boşluk.
+const MAX_CEIL := 130.0
+const MIN_CLEAR := 330.0
+const MIN_HEAD := 150.0
 
 ## Lobinin ve Gölge arenasının yerleşim adları. `ids()` (savaş odası seçimi) bunları DÖNDÜRMEZ.
 const LOBBY_ID := "lobi"
@@ -158,7 +166,8 @@ const LAYOUTS := {
 		"width": 2000, "min_floor": 2,
 		"relief": [[0, 0], [330, 0], [620, -90], [1380, -90], [1670, 0], [2000, 0]],
 		"platforms": [[820, 580, 170], [1130, 490, 170]],
-		"spawns": [[760], [900], [1100], [1250], [1350], [1780], [1880], [900, 580], [1210, 490]],
+		"pools": [[1190, 260, 4]],
+		"spawns": [[760], [900], [1350], [1780], [1880], [900, 580], [1210, 490]],
 	},
 	# Dalga: sürekli inip çıkan yumuşak zemin.
 	"dalga": {
@@ -186,14 +195,38 @@ const LAYOUTS := {
 		"width": 2400, "min_floor": 4,
 		"relief": [[0, 0], [320, 0], [560, 100], [760, 100], [1100, -40], [1260, -40], [1600, 100], [1800, 100], [2040, 0], [2400, 0]],
 		"platforms": [[1000, 520, 360]],
-		"spawns": [[620], [700], [1150], [1220], [1650], [1750], [2150], [2250], [1100, 520], [1260, 520]],
+		"pools": [[1180, 160, 5]],
+		"spawns": [[620], [700], [1650], [1750], [2150], [2250], [1100, 520], [1260, 520]],
+	},
+	# Tonoz: düz zemin, tavan iki yerde kemer gibi alçalır (kat 3+).
+	"tonoz": {
+		"width": 2200, "min_floor": 3,
+		"ceiling": [[0, 0], [300, 0], [560, 100], [860, 100], [1120, 0], [1240, 0], [1500, 100], [1640, 100], [1900, 0], [2200, 0]],
+		"platforms": [[1000, 500, 200]],
+		"spawns": [[700], [820], [1050], [1180], [1560], [1700], [2050], [2150], [1100, 500]],
+	},
+	# Mağara: inip çıkan taban ve sarkıtlı tavan birlikte (kat 4+).
+	"magara": {
+		"width": 2400, "min_floor": 4,
+		"relief": [[0, 0], [320, 0], [600, 70], [840, 70], [1140, -50], [1380, -50], [1660, 60], [1880, 60], [2060, 0], [2400, 0]],
+		"ceiling": [[0, 0], [300, 0], [500, 60], [760, 100], [1040, 40], [1300, 110], [1560, 50], [1800, 100], [2100, 0], [2400, 0]],
+		"platforms": [[1100, 560, 200]],
+		"spawns": [[700], [780], [1200], [1300], [1740], [1820], [2200], [2300], [1180, 560]],
+	},
+	# Kemer salonu: düz zemin, tavan kemer kemer alçalıp yükselir; iki yüksek sekisi var (kat 5+).
+	"kemer_salonu": {
+		"width": 2600, "min_floor": 5,
+		"ceiling": [[0, 0], [300, 0], [520, 90], [640, 90], [860, 0], [1020, 0], [1240, 90], [1360, 90], [1580, 0], [1740, 0], [1960, 90], [2080, 90], [2300, 0], [2600, 0]],
+		"platforms": [[880, 500, 140], [1590, 500, 140]],
+		"spawns": [[700], [780], [1100], [1180], [1460], [1800], [2000], [2350], [2450], [950, 500], [1660, 500]],
 	},
 	# Amfi: basamak basamak inen çukur arena; ortada iki sedir.
 	"amfi": {
 		"width": 2400, "min_floor": 4,
 		"relief": [[0, 0], [320, 0], [520, -50], [740, -50], [940, -100], [1460, -100], [1660, -50], [1880, -50], [2080, 0], [2400, 0]],
 		"platforms": [[1100, 600, 260], [1320, 500, 170]],
-		"spawns": [[600], [1000], [1100], [1200], [1300], [1400], [1780], [2200], [1200, 600], [1400, 500]],
+		"pools": [[1200, 300, 4]],
+		"spawns": [[600], [1000], [1400], [1780], [2200], [1200, 600], [1400, 500]],
 	},
 }
 
@@ -245,14 +278,13 @@ static func has_relief(id: String) -> bool:
 	return get_layout(id).has("relief")
 
 
-## Zemin yüzeyinin y'si (oda-yerel x). Kabartması olmayan yerleşimde her yerde FLOOR_Y.
-static func ground_y(id: String, x: float) -> float:
-	var lay := get_layout(id)
-	if not lay.has("relief"):
-		return FLOOR_Y
-	var pts: Array = lay["relief"]
+## [x, değer] noktalarından kosinüsle yumuşatılmış (ya da `linear`) ara değer. Anahtar yoksa 0.
+static func _curve(lay: Dictionary, key: String, x: float) -> float:
+	if not lay.has(key):
+		return 0.0
+	var pts: Array = lay[key]
 	if x <= float(pts[0][0]):
-		return FLOOR_Y - float(pts[0][1])
+		return float(pts[0][1])
 	var linear := bool(lay.get("linear", false))
 	for i in range(1, pts.size()):
 		var x1 := float(pts[i][0])
@@ -261,8 +293,35 @@ static func ground_y(id: String, x: float) -> float:
 			var t := (x - x0) / maxf(x1 - x0, 0.001)
 			if not linear:
 				t = (1.0 - cos(PI * t)) * 0.5
-			return FLOOR_Y - lerpf(float(pts[i - 1][1]), float(pts[i][1]), t)
-	return FLOOR_Y - float(pts[pts.size() - 1][1])
+			return lerpf(float(pts[i - 1][1]), float(pts[i][1]), t)
+	return float(pts[pts.size() - 1][1])
+
+
+## Zemin yüzeyinin y'si (oda-yerel x). Kabartması olmayan yerleşimde her yerde FLOOR_Y.
+static func ground_y(id: String, x: float) -> float:
+	return FLOOR_Y - _curve(get_layout(id), "relief", x)
+
+
+## Yerleşimin tavan kütlesi var mı?
+static func has_ceiling(id: String) -> bool:
+	return get_layout(id).has("ceiling")
+
+
+## Tavanın y'si (oda-yerel x): 0 = normal tavan, d = tavan d px aşağıda.
+static func ceiling_y(id: String, x: float) -> float:
+	return _curve(get_layout(id), "ceiling", x)
+
+
+## Tavan alt yüzeyinin çizgisi, x = -4 .. genişlik+4 arası.
+static func ceiling_polyline(id: String, step: float = 16.0) -> PackedVector2Array:
+	var w := width_of(id)
+	var out := PackedVector2Array()
+	var x := -4.0
+	while x < w + 4.0:
+		out.append(Vector2(x, ceiling_y(id, x)))
+		x += step
+	out.append(Vector2(w + 4.0, ceiling_y(id, w + 4.0)))
+	return out
 
 
 ## Zemin eğimi (mutlak dy/dx) x civarında.
@@ -386,6 +445,9 @@ static func problems(id: String) -> Array[String]:
 			out.append("%s: platforma çıkılamıyor %s" % [id, plats[i]])
 	if has_relief(id):
 		out.append_array(_relief_problems(id, w))
+	if has_ceiling(id):
+		out.append_array(_ceiling_problems(id, w, plats))
+	out.append_array(_pool_problems(id, w))
 	# Doğma noktaları bir yüzeyin üstünde olmalı.
 	for s in spawn_points(id):
 		if s.x < 40.0 or s.x > w - 40.0:
@@ -422,4 +484,72 @@ static func _relief_problems(id: String, w: float) -> Array[String]:
 			out.append("%s: eğim çok dik (x=%d, %.2f)" % [id, int(x), slope_at(id, x)])
 			break
 		x += 8.0
+	return out
+
+
+## Tavan kuralları: uçlar düz (0), MAX_CEIL'den derin değil, zemin-tavan açıklığı MIN_CLEAR, platform üstü-tavan boşluğu MIN_HEAD.
+static func _ceiling_problems(id: String, w: float, plats: Array[Rect2]) -> Array[String]:
+	var out: Array[String] = []
+	var pts: Array = get_layout(id)["ceiling"]
+	if pts.size() < 3 or not is_zero_approx(float(pts[0][0])) or not is_equal_approx(float(pts[pts.size() - 1][0]), w):
+		out.append("%s: tavan x=0'dan genişliğe kadar olmalı" % id)
+		return out
+	var x := 0.0
+	while x <= w:
+		var d := ceiling_y(id, x)
+		if (x <= FLAT_END or x >= w - FLAT_END) and not is_zero_approx(d):
+			out.append("%s: tavan uçları düz olmalı (x=%d)" % [id, int(x)])
+			break
+		if d < -0.01 or d > MAX_CEIL:
+			out.append("%s: tavan inişi uygunsuz (x=%d, %.0f)" % [id, int(x), d])
+			break
+		if ground_y(id, x) - d < MIN_CLEAR:
+			out.append("%s: zemin-tavan arası dar (x=%d)" % [id, int(x)])
+			break
+		x += 8.0
+	for r in plats:
+		var worst := 0.0
+		var px := r.position.x
+		while px <= r.end.x:
+			worst = maxf(worst, ceiling_y(id, px))
+			px += 10.0
+		if r.position.y - worst < MIN_HEAD:
+			out.append("%s: platform tavana çok yakın %s" % [id, r])
+	return out
+
+
+## Havuzlar: [x, genişlik, min_kat?]. Düz zeminde durmalı, oda içinde olmalı, doğma noktası içine düşmemeli.
+static func pools(id: String) -> Array:
+	return get_layout(id).get("pools", [])
+
+
+## Bu katta etkin havuzlar ([x, genişlik] çiftleri).
+static func pools_for_floor(id: String, floor_no: int) -> Array:
+	var out: Array = []
+	for p in pools(id):
+		var pa := p as Array
+		var min_kat := int(pa[2]) if pa.size() > 2 else 4
+		if min_kat <= floor_no:
+			out.append([float(pa[0]), float(pa[1])])
+	return out
+
+
+static func _pool_problems(id: String, w: float) -> Array[String]:
+	var out: Array[String] = []
+	for p in pools(id):
+		var pa := p as Array
+		var x0 := float(pa[0]) - float(pa[1]) * 0.5
+		var x1 := float(pa[0]) + float(pa[1]) * 0.5
+		if x0 < FLAT_END * 0.5 or x1 > w - FLAT_END * 0.5 or float(pa[1]) < 80.0:
+			out.append("%s: havuz uygunsuz yerde/boyda %s" % [id, str(pa)])
+			continue
+		var x := x0
+		while x <= x1:
+			if slope_at(id, x) > 0.05 or absf(ground_y(id, x) - ground_y(id, float(pa[0]))) > 1.0:
+				out.append("%s: havuz düz zeminde değil (x=%d)" % [id, int(x)])
+				break
+			x += 10.0
+		for s in spawn_points(id):
+			if s.x > x0 - 20.0 and s.x < x1 + 20.0 and absf(s.y - ground_y(id, s.x)) < 1.5:
+				out.append("%s: doğma noktası havuzun içinde %s" % [id, s])
 	return out

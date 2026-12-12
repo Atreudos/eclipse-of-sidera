@@ -20,7 +20,8 @@ var _surf := PackedVector2Array()
 
 func build() -> void:
 	z_index = -2
-	_surf = RoomLayouts.ground_polyline(layout_id, STEP)
+	if RoomLayouts.has_relief(layout_id):
+		_surf = RoomLayouts.ground_polyline(layout_id, STEP)
 	queue_redraw()
 
 
@@ -45,9 +46,14 @@ func _band(d0: float, d1: float, color: Color) -> void:
 
 
 func _draw() -> void:
-	if _surf.is_empty():
-		return
 	_rng.seed = seed_value
+	if not _surf.is_empty():
+		_draw_ground()
+	if RoomLayouts.has_ceiling(layout_id):
+		_draw_ceiling()
+
+
+func _draw_ground() -> void:
 	var floor_c := _pal("floor").lightened(0.05)
 	var edge := _pal("edge", Color(0.95, 0.78, 0.3, 0.8))
 	var bottom := RoomLayouts.CAMERA_HEIGHT + 80.0
@@ -208,3 +214,55 @@ func _deep_details(total: float) -> void:
 			draw_polyline(pts, Color(1.0, 0.55, 0.2, 0.7), 1.8)
 		else:
 			draw_polyline(pts, Color(0, 0, 0, 0.55), 2.0)
+
+
+## Tavan kütlesi (kemer, sarkıt): alt yüzey çizgisini izleyen taş katmanlar (yukarı doğru koyulaşır), kenarda ışık ve sarkıtlar.
+func _draw_ceiling() -> void:
+	var c_surf := RoomLayouts.ceiling_polyline(layout_id, STEP)
+	var stone := _pal("pillar").lightened(0.16)
+	var top := -100.0
+	var body := PackedVector2Array(c_surf)
+	body.append(Vector2(c_surf[c_surf.size() - 1].x, top))
+	body.append(Vector2(c_surf[0].x, top))
+	draw_colored_polygon(body, stone.darkened(0.55))
+	var rows := [30.0, 32.0, 36.0]
+	var d := 0.0
+	for row in rows.size():
+		var h: float = rows[row]
+		var up0 := PackedVector2Array()
+		var up1 := PackedVector2Array()
+		for p in c_surf:
+			up0.append(Vector2(p.x, p.y - d))
+			up1.append(Vector2(p.x, p.y - d - h))
+		up1.reverse()
+		up0.append_array(up1)
+		draw_colored_polygon(up0, stone.darkened(0.04 + float(row) * 0.14))
+		# Dikey derzler (yalnız görünen kısımda)
+		var slab_w := 130.0 - float(row) * 12.0
+		var x := -(slab_w * 0.5 if row % 2 == 1 else 0.0) + _rng.randf_range(0.0, 20.0)
+		while x < width:
+			var cy := RoomLayouts.ceiling_y(layout_id, x)
+			if x > 0.0 and cy > 4.0:
+				draw_line(Vector2(x, cy - d), Vector2(x, cy - d - h), Color(0, 0, 0, 0.32), 1.5)
+			x += slab_w
+		d += h
+	# Alt kenar: gölge + ışık (yalnız kütlenin göründüğü yerlerde)
+	for i in c_surf.size() - 1:
+		var a := c_surf[i]
+		var b := c_surf[i + 1]
+		if maxf(a.y, b.y) > 1.5:
+			draw_line(a + Vector2(0.0, 3.0), b + Vector2(0.0, 3.0), Color(0, 0, 0, 0.35), 3.0)
+			draw_line(a, b, stone.lightened(0.28), 3.0)
+	# Sarkıtlar
+	var sx := 60.0
+	while sx < width - 60.0:
+		sx += _rng.randf_range(55.0, 130.0)
+		var cy2 := RoomLayouts.ceiling_y(layout_id, sx)
+		if cy2 < 25.0 or sx >= width - 60.0:
+			continue
+		var len := _rng.randf_range(12.0, 18.0) + cy2 * _rng.randf_range(0.12, 0.28)
+		var wd := _rng.randf_range(9.0, 17.0)
+		var lean := _rng.randf_range(-3.0, 3.0)
+		var tone := stone.darkened(_rng.randf_range(0.0, 0.3))
+		draw_colored_polygon(PackedVector2Array([Vector2(sx - wd * 0.5, cy2 - 1.0), Vector2(sx + wd * 0.5, cy2 - 1.0), Vector2(sx + lean, cy2 + len)]), tone)
+		draw_line(Vector2(sx - wd * 0.5, cy2), Vector2(sx + lean, cy2 + len), stone.lightened(0.2), 1.2)

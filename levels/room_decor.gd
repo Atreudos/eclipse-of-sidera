@@ -233,6 +233,8 @@ func _hangings(d: Node2D) -> void:
 		for kc in keep_clear:
 			if hx > float((kc as Array)[0]) - 40.0 and hx < float((kc as Array)[1]) + 40.0:
 				bad = true
+		if RoomLayouts.ceiling_y(layout_id, hx) > 12.0:
+			bad = true
 		if bad:
 			continue
 		var r := _rng.randf()
@@ -271,6 +273,8 @@ func _wall_decor(d: Node2D) -> void:
 	for i in chains:
 		var cx := _rng.randf_range(120.0, width - 120.0)
 		var len := _rng.randf_range(60.0, 180.0)
+		if RoomLayouts.ceiling_y(layout_id, cx) > 12.0:
+			continue
 		var y := CEIL_H
 		var link := 0
 		while y < CEIL_H + len:

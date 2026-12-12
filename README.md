@@ -219,6 +219,8 @@ Kamera ayarları `fx/shake_camera.gd` dosyasının en üstündeki `@export` değ
 - Çarpışma tek `CollisionPolygon2D` (`Room._build_solids`), görünüm `RoomTerrain` (taş levha katmanları + temaya göre yosun/kitap/kızıl çatlak/kristal/kıymık). `Room.ground_at(x)` eşya, sandık, kapı yüksekliğini verir; `under_platform` yokuşları da "dolu" sayar.
 - Doğma noktası `[x]` (tek eleman) = o x'teki zemin. Yerleşimde `"min_floor"`: en erken hangi katta çıkacağı (kat 1 düz kalır). `RoomLayouts.pick(rng, kaçın, kat)`.
 - Yeni yerleşimler: `tepeler`, `cukur`, `dalga` (kat 2+), `ziggurat`, `yamac` (kat 3+), `vadi`, `amfi` (kat 4+).
+- **Tavan kütlesi** (`"ceiling": [[x, d], ...]`): tavan x'te d px aşağıda (en çok 130; uçlar düz). Çarpışma + `RoomTerrain` kemer/sarkıt çizimi. Zemin-tavan açıklığı ≥ 330, platform üstü-tavan ≥ 150 (`problems()`). Yerleşimler: `tonoz` (kat 3+), `magara` (4+, hem zemin hem tavan), `kemer_salonu` (5+).
+- **Zemin havuzu** (`"pools": [[x, genişlik, min_kat], ...]`, `FloorPool`): düz zeminde sığ sıvı (temaya göre zehir/mürekkep/kor/ışık/boşluk); basan OYUNCU 1 can kaybeder ve yukarı fırlar, düşman etkilenmez. `cukur` ve `amfi` kat 4+, `vadi` kat 5+. Doğma noktası havuz içinde olamaz; eşya havuza konmaz.
 - `ActorBase`: `floor_snap_length = 14`, `floor_constant_speed = true` (yokuşta kopmasın/yavaşlamasın). Test: `kabartma`. Ekran görüntüsü: `tools/screenshots_rooms.tscn`.
 
 ## Cila: oyun hissi (his)

@@ -160,6 +160,7 @@ func build(room_index: int, x_left: float, layout_name: String, enemies_parent: 
 	_build_background(width, opts)
 	_build_terrain(width)
 	_build_solids(width, left_wall)
+	_build_pools()
 	_build_platforms()
 	door = Door.new()
 	door.name = "Door"
@@ -267,9 +268,26 @@ func ground_at(x: float) -> float:
 	return RoomLayouts.ground_y(layout_id, x)
 
 
+## Katın düzeyine uyan zemin havuzlarını kurar (`RoomLayouts.pools`).
+func _build_pools() -> void:
+	if kind != FloorPlan.Kind.COMBAT:
+		return
+	var ti := FloorPlan.THEMES.find(theme_id)
+	var theme := ti if ti >= 0 else mini(index / 3, FloorPlan.THEMES.size() - 1)
+	var n := 0
+	for pl in RoomLayouts.pools_for_floor(layout_id, floor_no):
+		var fp := FloorPool.new()
+		fp.name = "Pool%d" % n
+		fp.width = float(pl[1])
+		fp.theme_index = theme
+		fp.position = Vector2(float(pl[0]), ground_at(float(pl[0])))
+		add_child(fp)
+		n += 1
+
+
 ## Kabartmalı odada zemin görünümü (taş levha katmanları, yüzey süsleri). Kabartma yoksa hiçbir şey eklenmez.
 func _build_terrain(width: float) -> void:
-	if not RoomLayouts.has_relief(layout_id):
+	if not RoomLayouts.has_relief(layout_id) and not RoomLayouts.has_ceiling(layout_id):
 		return
 	var t := RoomTerrain.new()
 	t.name = "Terrain"
@@ -285,6 +303,10 @@ func _build_terrain(width: float) -> void:
 
 ## `x` (oda yerel) bir platformun yapısının (bacaklar, kemerli galeri) önüne/altına düşüyor mu? Kapı, sandık ve eşyalar buradan uzak durur.
 func under_platform(x: float, margin: float = 70.0) -> bool:
+	# Havuzların üstüne eşya konmaz.
+	for pl in RoomLayouts.pools_for_floor(layout_id, floor_no):
+		if absf(x - float(pl[0])) < float(pl[1]) * 0.5 + margin:
+			return true
 	# Yokuşlar da "dolu" sayılır: eşya, kapı ve sandık düz zemine konur.
 	if RoomLayouts.has_relief(layout_id):
 		for dx in [-0.5, 0.0, 0.5]:
@@ -315,6 +337,15 @@ func _build_solids(width: float, left_wall: bool) -> void:
 		body.add_child(cp)
 	else:
 		_add_shape(body, Vector2(width * 0.5, RoomLayouts.FLOOR_Y + 50.0), Vector2(width + 8.0, 100.0))
+	# Tavan kütlesi (kemer, sarkıt): düşmanlar ve mermiler içinden geçmesin.
+	if RoomLayouts.has_ceiling(layout_id):
+		var cpoly := RoomLayouts.ceiling_polyline(layout_id, 16.0)
+		cpoly.append(Vector2(width + 4.0, -WALL_THICKNESS))
+		cpoly.append(Vector2(-4.0, -WALL_THICKNESS))
+		var cc := CollisionPolygon2D.new()
+		cc.name = "Ceiling"
+		cc.polygon = cpoly
+		body.add_child(cc)
 	# Tavan
 	_add_shape(body, Vector2(width * 0.5, -WALL_THICKNESS * 0.5), Vector2(width + 8.0, WALL_THICKNESS))
 	# Katın ilk odasının sol duvarı (diğer odalarda sol sınır, öncekinin kapısıdır)
