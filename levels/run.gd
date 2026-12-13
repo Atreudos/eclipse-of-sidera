@@ -35,6 +35,10 @@ const ENTER_DELAY := 1.0
 const KEEP_BEHIND := 1
 ## Oyuncunun odanın sol sınırından başlama uzaklığı (kat başı ve kayıttan devam).
 const START_OFFSET := 180.0
+## Slime katına düşüş: oyuncu tavanın bu kadar üstünden doğar, kamera bu kadar yukarı da görebilir; slime'a inince bu hızla zıplar.
+const DROP_FROM := 330.0
+const DROP_TOP := 380.0
+const SLIME_BOUNCE := 540.0
 ## Kat geçişi: kararma, kat kartı bekleme, açılma süreleri (sn).
 const FADE_OUT_TIME := 0.8
 const CARD_TIME := 1.4
@@ -56,6 +60,12 @@ var _side_dir := ""
 var lobby_side_door := false
 var _side_kind := "npc"
 var _pending_arrival := ""
+## Slime katına düşüş: oyuncu tavandaki delikten Slime'ın tam üstüne indirilir (`_prepare_slime_drop`, `_begin_slime_drop`).
+var _drop_pending := false
+var _drop_active := false
+var _drop_bounced := false
+var _drop_t := 0.0
+var _slime: Prop = null
 var _side_door: SideDoor = null
 var _side_t := 0.0
 var _side_switched := false
@@ -688,7 +698,11 @@ func _place_slime(room: Room) -> void:
 	p.set_meta("talk", "slime")
 	p.position = Vector2(EVENT_X, RoomLayouts.FLOOR_Y)
 	room.add_child(p)
-	_announce_arrival("Yumuşak bir şeyin üstüne düştün.")
+	var hole := CeilingHole.new()
+	hole.name = "CeilingHole"
+	hole.position = Vector2(EVENT_X, 0.0)
+	room.add_child(hole)
+	_announce_arrival(StoryFloors.SLIME_ARRIVAL)
 
 
 ## Geliş cümlesi: geçiş sürüyorsa kararma bitince, değilse hemen gösterilir.
@@ -947,7 +961,7 @@ func _side_switch() -> void:
 		var door: Node2D = null
 		if room != null:
 			door = (_side_door if _side_kind != "npc" and is_instance_valid(_side_door) else room.get_node_or_null("SideDoor")) as Node2D
-			player.global_position = Vector2(door.global_position.x if door != null else room.rect.position.x + 200.0, 600.0)
+			player.global_position = door_exit_pos(room, door)
 			camera.set_bounds(room.camera_rect(), true)
 			_set_ambient(room, true)
 			var next := rooms.get(current + 1) as Room
@@ -961,6 +975,17 @@ func _side_switch() -> void:
 			side_room.queue_free()
 		side_room = null
 		in_side_room = false
+
+
+## Ara odadan dönünce oyuncunun duracağı yer: kapının tam üstü, ayakları kapının zemin çizgisinin azıcık üstünde.
+## (Eskiden y=600 sabitti; kabartmalı odada tepe 600'ün üstüne çıkınca oyuncu zeminin içine doğuyordu.)
+func door_exit_pos(room: Room, door: Node2D) -> Vector2:
+	var x := door.global_position.x if door != null else room.rect.position.x + 200.0
+	var ground := door.global_position.y if door != null else room.global_position.y + room.ground_at(200.0)
+	var half := 26.0
+	if player != null and is_instance_valid(player):
+		half = player.feet_y() - player.global_position.y
+	return Vector2(x, ground - half - 6.0)
 
 
 func _on_shop_requested(stand: ShopStand) -> void:
@@ -1103,8 +1128,9 @@ func start_end_event(room: Room) -> bool:
 			var fl := FloodEvent.new()
 			fl.name = "Flood"
 			room.add_child(fl)
-			fl.start(room)
-			hud.announcer.push("SU YÜKSELİYOR!  Yukarı tırman.", GameFont.YELLOW, 40, 3.0)
+			fl.start(room, run_seed + room.floor_no * 131)
+			fl.milestone.connect(_on_flood_milestone)
+			hud.announcer.push(StoryFloors.FLOOD_START, GameFont.YELLOW, 40, 3.0)
 		"gold_rain":
 			if room.get_node_or_null("GoldRain") != null:
 				return false
@@ -1148,6 +1174,13 @@ func start_end_event(room: Room) -> bool:
 	return true
 
 
+## Tırmanış ilerledikçe kısa satırlar (StoryFloors.FLOOD_LINES).
+func _on_flood_milestone(index: int) -> void:
+	if hud == null or won or index < 0 or index >= StoryFloors.FLOOD_LINES.size():
+		return
+	hud.announcer.push(str(StoryFloors.FLOOD_LINES[index]), GameFont.WHITE, 28, 2.6)
+
+
 ## `sec` saniye sonra duyuru satırı (olay bitiş esprileri).
 func _later(sec: float, text: String) -> void:
 	get_tree().create_timer(sec).timeout.connect(func() -> void:
@@ -1173,6 +1206,7 @@ func _save_floor_checkpoint(next_floor: int) -> bool:
 
 func _process(delta: float) -> void:
 	_tick_transition(delta)
+	_tick_slime_drop(delta)
 	_tick_side_room(delta)
 	_tick_victory(delta)
 	if player == null or not is_instance_valid(player) or player.dead:
@@ -1328,7 +1362,9 @@ func _tick_transition(delta: float) -> void:
 			if _trans_t >= CARD_TIME:
 				_trans = Trans.IN
 				_trans_t = 0.0
-				if player != null and is_instance_valid(player):
+				if _drop_pending:
+					_begin_slime_drop()
+				elif player != null and is_instance_valid(player):
 					player.play_oneshot("appear", 0.6)
 		Trans.IN:
 			hud.set_fade(1.0 - clampf(_trans_t / FADE_IN_TIME, 0.0, 1.0))
@@ -1362,7 +1398,60 @@ func _go_next_floor() -> void:
 	var room := _build_room(index)
 	player.global_position = Vector2(room.rect.position.x + START_OFFSET, 600.0)
 	player.velocity = Vector2.ZERO
+	# Çukurdan inilen katlarda (slime): oyuncu tavandaki delikten, slime'ın tam üstüne düşer. Kararma bitene kadar dondurulur.
+	var dropping := _trans == Trans.OUT and floors_enabled and StoryFloors.has_slime(f)
+	if dropping:
+		room.extra_top = DROP_TOP
+		room.set_roof_open(true)
+		player.global_position = Vector2(room.rect.position.x + EVENT_X, -DROP_FROM)
+		player.process_mode = Node.PROCESS_MODE_DISABLED
+	_drop_pending = dropping
+	_drop_active = false
 	_enter_room(index, true, false)
+
+
+## Kararma bitti: dondurulmuş oyuncu serbest kalır ve tavandaki delikten Slime'a doğru düşmeye başlar.
+func _begin_slime_drop() -> void:
+	_drop_pending = false
+	var room := current_room()
+	_slime = room.get_node_or_null("Slime") as Prop if room != null else null
+	if player != null and is_instance_valid(player):
+		player.process_mode = Node.PROCESS_MODE_INHERIT
+		player.velocity = Vector2.ZERO
+	_drop_active = true
+	_drop_bounced = false
+	_drop_t = 0.0
+
+
+## Düşüş sürerken: ayaklar slime'ın tepesine inince bir kez zıplatır (slime ezilir); yere inince tavanı kapatır, kamerayı eski haline getirir.
+func _tick_slime_drop(delta: float) -> void:
+	if not _drop_active:
+		return
+	var room := current_room()
+	if player == null or not is_instance_valid(player) or room == null:
+		_drop_active = false
+		return
+	_drop_t += delta
+	if not _drop_bounced and _slime != null and is_instance_valid(_slime):
+		var top := _slime.global_position.y - 44.0
+		var dx := absf(player.global_position.x - _slime.global_position.x)
+		if player.velocity.y > 120.0 and player.feet_y() >= top - 4.0 and dx < 110.0:
+			_drop_bounced = true
+			player.velocity.y = -SLIME_BOUNCE
+			_slime.squash()
+			Sfx.play("spawn", -3.0, 0.7)
+			EventBus.screen_shake.emit(6.0, 0.25)
+	var landed := _drop_bounced and player.is_on_floor() and _drop_t > 0.3
+	if landed or _drop_t > 6.0:
+		_end_slime_drop(room)
+
+
+func _end_slime_drop(room: Room) -> void:
+	_drop_active = false
+	if room != null and is_instance_valid(room):
+		room.extra_top = 0.0
+		room.set_roof_open(false)
+		camera.set_bounds(room.camera_rect(), false)
 
 
 ## Geliştirici kısayolu (F7): bir sonraki katın lobisine kararma olmadan geç.

@@ -76,6 +76,10 @@ var reward: RewardStand = null
 var lantern: LanternStand = null
 ## true iken oda temizlense de kat geçidi AÇILMAZ (ödül seçilene kadar). `release_exit()` açar.
 var hold_exit := false
+## Tavan çarpışması (kule olayında ve düşüş girişinde kapatılır; bkz. `set_roof_open`).
+var roof_shape: CollisionShape2D = null
+## Kameranın tavanın ÜSTÜNDE görebileceği ek yükseklik (taşkın kulesi).
+var extra_top := 0.0
 ## Odanın DÜNYA dikdörtgeni (x, 0, genişlik, 720).
 var rect := Rect2()
 var state: State = State.PENDING
@@ -347,7 +351,7 @@ func _build_solids(width: float, left_wall: bool) -> void:
 		cc.polygon = cpoly
 		body.add_child(cc)
 	# Tavan
-	_add_shape(body, Vector2(width * 0.5, -WALL_THICKNESS * 0.5), Vector2(width + 8.0, WALL_THICKNESS))
+	roof_shape = _add_shape(body, Vector2(width * 0.5, -WALL_THICKNESS * 0.5), Vector2(width + 8.0, WALL_THICKNESS))
 	# Katın ilk odasının sol duvarı (diğer odalarda sol sınır, öncekinin kapısıdır)
 	if left_wall:
 		_add_shape(body, Vector2(-WALL_THICKNESS * 0.5, 360.0), Vector2(WALL_THICKNESS, 1400.0))
@@ -416,7 +420,17 @@ func is_cleared() -> bool:
 
 ## Kameranın bu odada görebileceği dünya dikdörtgeni (zeminin altı da dahil).
 func camera_rect() -> Rect2:
-	return Rect2(rect.position.x, 0.0, rect.size.x, RoomLayouts.CAMERA_HEIGHT)
+	return Rect2(rect.position.x, -extra_top, rect.size.x, RoomLayouts.CAMERA_HEIGHT + extra_top)
+
+
+## Tavanın çarpışmasını açar/kapar (kapalıyken oyuncu tavandan geçip düşebilir ya da yukarı tırmanabilir).
+func set_roof_open(open: bool) -> void:
+	if roof_shape != null and is_instance_valid(roof_shape):
+		roof_shape.set_deferred("disabled", open)
+
+
+func is_roof_open() -> bool:
+	return roof_shape != null and is_instance_valid(roof_shape) and roof_shape.disabled
 
 
 func alive_count() -> int:

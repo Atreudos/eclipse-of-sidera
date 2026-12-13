@@ -86,6 +86,8 @@ func _run_all() -> void:
 		"oda_yerlesim": _test_room_layouts,
 		"kabartma": _test_terrain,
 		"vazo": _test_vases,
+		"kule": _test_flood_tower,
+		"ara_kapi_zemin": _test_side_door_relief,
 		"duvar_sekmesi": _test_wall_jump,
 		"platform_sizma": _test_drop_through,
 		"sinirsiz_matematik": _test_endless_math,
@@ -1700,6 +1702,189 @@ func _test_terrain() -> void:
 		best = minf(best, absf(e.global_position.x - p.global_position.x))
 	check(best < 160.0, "düşman tümseği tırmanıp oyuncuya yaklaşıyor (en yakın %.0f px)" % best)
 	check(e.is_on_floor() or e.dead or best < 160.0, "düşman zeminde")
+
+
+func _test_flood_tower() -> void:
+	await _new_world("Su baskını kulesi: plan, platformlar, tavan, su, çukur ve Slime'a düşüş")
+	Story.reset_fallback()
+	var w := RoomLayouts.width_of(RoomLayouts.BOSS_ID)
+	# Plan: çok tohumda kurallara uyar, yüksek, yaylı, belirli
+	var bad := 0
+	var lo_h := 99999.0
+	var spring_min := 99
+	for sd in range(1, 81):
+		var pl := FloodTower.plan(sd, w)
+		var pr := FloodTower.problems(pl, w)
+		if not pr.is_empty():
+			bad += 1
+			if bad <= 3:
+				print("  kule planı sorunu (tohum %d): %s" % [sd, str(pr)])
+		lo_h = minf(lo_h, FloodTower.height_of(pl))
+		spring_min = mini(spring_min, (pl["springs"] as Array).size())
+	check(bad == 0, "kule planı 80 tohumda kurallara uyuyor (%d sorunlu)" % bad)
+	check(lo_h >= 3000.0, "kule en az 3000 px yüksek (en kısası %.0f)" % lo_h)
+	check(spring_min >= 3, "her kulede en az 3 yay var (%d)" % spring_min)
+	check(str(FloodTower.plan(5, w)["rungs"]) == str(FloodTower.plan(5, w)["rungs"]), "aynı tohum aynı kuleyi verir")
+	check(str(FloodTower.plan(5, w)["rungs"]) != str(FloodTower.plan(6, w)["rungs"]), "farklı tohum farklı kule")
+	# Gölge odasında kule
+	var run := _start_run(777, true)
+	await _frames(5)
+	var idx := FloorPlan.index_of(4, FloorPlan.ROOMS_PER_FLOOR - 1)
+	var boss := run._build_room(idx)
+	run.current = idx
+	var p := run.player
+	check(boss.floor_exit != null, "kat 4 Gölge odasında kat geçidi var")
+	boss.hold_exit = false
+	boss.force_clear()
+	check(run.start_end_event(boss), "kat 4 sonunda su baskını başlar")
+	await _frames(3)
+	var fl := boss.get_node_or_null("Flood") as FloodEvent
+	check(fl != null and fl.running, "su baskını olayı çalışıyor")
+	var pl: Dictionary = fl.plan
+	var marks: Array[int] = []
+	fl.milestone.connect(func(i: int) -> void: marks.append(i))
+	var steps := fl.get_node_or_null("FloodSteps")
+	check(steps != null and steps.get_child_count() == (pl["rungs"] as Array).size() + 1, "platformlar ve yürüyüş yolu kuruldu")
+	check(boss.is_roof_open(), "Gölge odasının tavanı açıldı")
+	check(boss.camera_rect().position.y < float(pl["top_y"]) - 300.0, "kamera tepeyi ve üstündeki gökyüzünü görebilir")
+	check(fl.get_node_or_null("TowerBack") != null and fl.get_node_or_null("Rungs") != null and fl.get_node_or_null("TowerWalls") != null, "arka plan, platform görselleri ve duvarlar var")
+	var ex := boss.floor_exit
+	check(ex.fall_in and ex.pit and absf(ex.position.y - float(pl["top_y"])) < 0.01 and absf(ex.position.x - (float(pl["pit"].position.x) + ex.gap_w * 0.5)) < 0.01, "kat geçidi tepedeki çukura taşındı")
+	check(fl.get_node_or_null("Spring%d" % int(-(pl["springs"] as Array)[0].y)) is Launcher, "yaylar (fırlatıcı) kuruldu")
+	# Su: dipte yavaş, oyuncu uzaktayken hızlı, tepeden aşağıda durur, suda can götürür
+	p.global_position = boss.global_position + Vector2(800.0, 600.0)
+	p.velocity = Vector2.ZERO
+	var w0 := fl.water_y
+	await _frames(30)
+	var near := w0 - fl.water_y
+	check(near > 0.0, "su yükseliyor (%.1f px / 30 kare)" % near)
+	p.global_position = boss.global_position + Vector2(800.0, float(pl["top_y"]) - 200.0)
+	p.velocity = Vector2.ZERO
+	w0 = fl.water_y
+	await _frames(30)
+	var far := w0 - fl.water_y
+	check(far > near * 1.4, "oyuncu uzaktayken su hızlanır (%.1f -> %.1f)" % [near, far])
+	fl.water_y = fl.water_stop - 50.0
+	await _frames(3)
+	check(fl.water_y >= fl.water_stop - 0.01, "su tepeden en az %d px aşağıda durur" % int(FloodTower.WATER_BELOW_TOP))
+	p.global_position = boss.global_position + Vector2(300.0, 612.0)
+	p.velocity = Vector2.ZERO
+	fl.water_y = 600.0
+	fl._hurt = 0.0
+	var hp := p.health
+	var imm := p.immunity
+	await _frames(6)
+	check(p.health < hp or p.immunity < imm, "suda olan oyuncu can kaybeder (%d -> %d)" % [hp, p.health])
+	fl.water_y = fl.water_stop
+	# Tırmanış satırları: tepeye çıkınca (yukarıdaki ışınlanmada) dördü de, sırayla geldi, bir kez
+	check(marks == [0, 1, 2, 3], "tırmanış satırları sırayla ve bir kez geldi (%s)" % str(marks))
+	p.global_position = boss.global_position + Vector2(300.0, float(pl["top_y"]) - 26.0)
+	p.velocity = Vector2.ZERO
+	await _frames(4)
+	# Çukur: yürüyüş yolunda dururken geçilmez; içine düşünce geçilir; sonra Slime'a inilir
+	var used := [0]
+	ex.used.connect(func(_e: FloorExit) -> void: used[0] += 1)
+	await _frames(60)
+	check(ex.state == FloorExit.State.OPEN, "çukur açık")
+	var walk: Rect2 = pl["walk"]
+	p.global_position = boss.global_position + Vector2(walk.end.x - 120.0, float(pl["top_y"]) - 40.0)
+	p.velocity = Vector2.ZERO
+	await _frames(40)
+	check(used[0] == 0 and not run.is_transitioning(), "yürüyüş yolunda durmak katı geçmez")
+	p.global_position = ex.global_position + Vector2(0.0, -40.0)
+	p.velocity = Vector2.ZERO
+	var fell := false
+	for i in 90:
+		await _frames(1)
+		if used[0] > 0:
+			fell = true
+			break
+	check(fell, "çukura düşünce kat geçilir")
+	check(run.is_transitioning(), "geçiş başladı")
+	# Kararma bitince yeni kat: oyuncu tavanın üstünde dondurulmuş, tavan açık, kamera yukarı da görür
+	var hold := false
+	for i in 200:
+		await _frames(1)
+		if run._trans == RunController.Trans.HOLD:
+			hold = true
+			break
+	check(hold and run.current_floor() == 5, "kat 5 lobisi kuruldu")
+	var lobby := run.current_room()
+	check(lobby.get_node_or_null("Slime") != null and lobby.get_node_or_null("CeilingHole") != null, "lobide Slime ve tavan deliği var")
+	check(p.process_mode == Node.PROCESS_MODE_DISABLED and p.global_position.y < -200.0, "oyuncu tavanın üstünde bekliyor (y=%.0f)" % p.global_position.y)
+	check(lobby.extra_top == RunController.DROP_TOP and lobby.is_roof_open(), "tavan açık, kamera yukarı görebilir")
+	var started := false
+	for i in 200:
+		await _frames(1)
+		if run._drop_active:
+			started = true
+			break
+	check(started and p.process_mode != Node.PROCESS_MODE_DISABLED, "kararma açılınca düşüş başladı")
+	var bounced := false
+	for i in 240:
+		await _frames(1)
+		if run._drop_bounced:
+			bounced = true
+			break
+	check(bounced, "oyuncu Slime'ın üstüne indi ve zıpladı")
+	if bounced:
+		check(p.velocity.y < 0.0 and absf(p.global_position.x - run._slime.global_position.x) < 110.0, "zıplama yukarı, Slime'ın üstünde")
+		check(run._slime._squash > 0.3, "Slime ezildi")
+	var done := false
+	for i in 240:
+		await _frames(1)
+		if not run._drop_active:
+			done = true
+			break
+	check(done and lobby.extra_top == 0.0 and not lobby.is_roof_open(), "iniş bitince tavan kapandı, kamera eski haline döndü")
+	await _frames(3)
+	check(p.is_on_floor() and p.global_position.y > 400.0, "oyuncu lobinin zeminine indi")
+	# F7 kısayolu (kararmasız) düşüş yapmaz: oyuncu dondurulmaz
+	var run2 := _start_run(778, true)
+	await _frames(3)
+	for k in 4:
+		run2.dev_next_floor()
+		await _frames(2)
+	check(run2.current_floor() == 5 and run2.player.process_mode != Node.PROCESS_MODE_DISABLED and not run2._drop_pending, "kısayolla gelince oyuncu dondurulmaz")
+
+
+func _test_side_door_relief() -> void:
+	await _new_world("Ara kapıdan dönüş: kabartmalı odada oyuncu zeminin içine doğmaz")
+	var run := _start_run(88, true)
+	await _frames(5)
+	var half := run.player.feet_y() - run.player.global_position.y
+	var buried_before := 0
+	var bad := 0
+	var checked := 0
+	var slot := 1
+	for lay in ["tepeler", "dalga", "ziggurat", "yamac", "tonoz", "kemer_salonu", "amfi", "vadi"]:
+		var idx := FloorPlan.index_of(5, slot)
+		run.dev_layouts[idx] = lay
+		slot = slot % 4 + 1
+		if slot == 1:
+			pass
+		var room := run._build_room(idx)
+		var wd := RoomLayouts.width_of(lay)
+		var x := RoomLayouts.FLAT_END
+		while x <= wd - RoomLayouts.FLAT_END:
+			var door := Node2D.new()
+			room.add_child(door)
+			door.position = Vector2(x, room.ground_at(x))
+			var pos := run.door_exit_pos(room, door)
+			var feet := pos.y + half
+			checked += 1
+			if feet > door.global_position.y - 2.0 or feet < door.global_position.y - 40.0:
+				bad += 1
+			if 600.0 + half > door.global_position.y:
+				buried_before += 1
+			door.queue_free()
+			x += 60.0
+		# aynı yerleşim bir sonraki odaya geçmesin: oda indeksi başka katta
+		if lay == "yamac":
+			run.dev_layouts.erase(idx)
+	check(checked > 100, "yeterince örnek denetlendi (%d)" % checked)
+	check(bad == 0, "ara kapıdan dönen oyuncu her yerde zeminin hemen üstüne konur (%d hatalı)" % bad)
+	check(buried_before > 0, "eski sabit y=600 kabartmalı odada oyuncuyu gömerdi (%d örnek)" % buried_before)
 
 
 func _test_vases() -> void:
@@ -10802,16 +10987,16 @@ func _test_parkour_parts() -> void:
 	await _frames(2)
 	var fl := FloodEvent.new()
 	room2.add_child(fl)
-	fl.start(room2)
+	fl.start(room2, 5)
 	var steps := fl.get_node_or_null("FloodSteps")
-	check(fl.running and steps != null and steps.get_child_count() == FloodEvent.STEPS, "su baskını: basamaklar kuruldu")
-	check(FloodEvent.STEP_RISE <= 105.0, "basamak yüksekliği zıplama yüksekliğini (105) aşmıyor")
+	check(fl.running and steps != null and steps.get_child_count() == FloodTower.STEPS + 1, "su baskını: kule platformları kuruldu")
+	check(FloodTower.RISE_MAX <= 150.0, "kule basamak yüksekliği rahat çift zıplama sınırını (150) aşmıyor")
 	var w0 := fl.water_y
 	await _frames(30)
 	check(fl.water_y < w0, "su yükseliyor (%.1f -> %.1f)" % [w0, fl.water_y])
-	fl.water_y = 300.0
+	fl.water_y = fl.water_stop - 50.0
 	await _frames(3)
-	check(fl.water_y >= FloodEvent.WATER_STOP_Y - 0.01, "su tepe platformun altında durur (%.1f)" % fl.water_y)
+	check(fl.water_y >= fl.water_stop - 0.01, "su tepeden aşağıda durur (%.1f)" % fl.water_y)
 	p.global_position = Vector2(300.0, 612.0)
 	p.velocity = Vector2.ZERO
 	fl.water_y = 600.0

@@ -7,6 +7,9 @@ const POWER := 1250.0
 const RANGE_X := 46.0
 const COOLDOWN := 0.45
 
+## Fırlatma hızı (px/sn); kulede daha yumuşak yaylar kullanılır.
+var power := POWER
+
 var _t := 0.0
 var _cool := 0.0
 var _pulse := 0.0
@@ -30,7 +33,7 @@ func _physics_process(delta: float) -> void:
 	var dx := _player.global_position.x - global_position.x
 	var dy := _player.feet_y() - global_position.y  # ayak noktası, fırlatıcının yüzeyine göre
 	if absf(dx) <= RANGE_X and dy > -30.0 and dy < 16.0 and _player.velocity.y >= -50.0:
-		_player.velocity.y = -POWER
+		_player.velocity.y = -power
 		_cool = COOLDOWN
 		_pulse = 1.0
 		Sfx.play("spawn", -4.0, 1.4)

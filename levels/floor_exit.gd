@@ -19,6 +19,9 @@ const WALK_IN_X := 40.0
 const HOLD_TIME := 0.2
 ## `exit_opening` çizimi ve ızgaranın kalkma süresi.
 const OPEN_TIME := 0.8
+## `fall_in` çukuru: gövde merkezi kenarın bu kadar altına inince (ve en çok FALL_RANGE) geçilmiş sayılır.
+const FALL_DEPTH := 36.0
+const FALL_RANGE := 1200.0
 
 var state: State = State.CLOSED
 ## Geçidin götürdüğü kat (üstünde "KAT 2" yazar).
@@ -27,6 +30,10 @@ var accent := Color(0.95, 0.78, 0.3)
 var in_range := false
 ## Çukur görünümü (kat sonu olayı): geçit, zemindeki karanlık bir çukur olarak çizilir; içine atlayınca kat geçilir.
 var pit := false
+## Gerçek çukur (taşkın kulesinin tepesi): zeminde boşluk var, oyuncu içine DÜŞÜNCE (kenarın altına inince) kat geçilir.
+var fall_in := false
+## Çukurun genişliği (`fall_in` iken).
+var gap_w := 260.0
 
 var _t := 0.0
 var _open_t := 0.0
@@ -92,9 +99,13 @@ func _process(delta: float) -> void:
 		var d := _player.global_position - global_position
 		in_range = absf(d.x) <= RANGE_X and absf(d.y) <= RANGE_Y
 		walking_in = absf(d.x) <= WALK_IN_X and absf(d.y) <= RANGE_Y
+		if fall_in:
+			# Kenarın altına inmiş olmalı (gövde merkezi kenar çizgisinin FALL_DEPTH altında) ve çukurun içinde.
+			walking_in = absf(d.x) <= gap_w * 0.5 - 2.0 and d.y >= FALL_DEPTH and d.y <= FALL_RANGE
+			in_range = walking_in
 	if state == State.OPEN and walking_in and not _used:
 		_hold += delta
-		if _hold >= HOLD_TIME:
+		if _hold >= (0.0 if fall_in else HOLD_TIME):
 			try_use()
 	else:
 		_hold = 0.0
@@ -102,6 +113,9 @@ func _process(delta: float) -> void:
 
 
 func _draw() -> void:
+	if pit and fall_in:
+		_draw_gap()
+		return
 	if pit:
 		_draw_pit()
 		return
@@ -202,3 +216,37 @@ func _draw_pit() -> void:
 	if state == State.OPEN and not _used:
 		var pulse := 0.7 + 0.3 * sin(_t * 6.0)
 		GameFont.draw_runs_centered(self, [["ATLA", GameFont.WHITE]], Vector2(0.0, -102.0), 22, pulse)
+
+
+## Gerçek çukur: kenardan aşağı inen karanlık bir sütun; kenarında parlak çizgiler, içinde aşağı akan halkalar, üstünde "ATLA".
+func _draw_gap() -> void:
+	var k := 0.0
+	if state == State.OPEN:
+		k = 1.0
+	elif state == State.OPENING:
+		k = clampf(_open_t / OPEN_TIME, 0.0, 1.0)
+	var hw := gap_w * 0.5
+	var depth := 760.0
+	# Karanlık sütun: yukarıdan aşağı koyulaşır
+	var strips := 14
+	for i in strips:
+		var f := float(i) / float(strips)
+		var y0 := depth * f
+		draw_rect(Rect2(-hw, y0, gap_w, depth / float(strips) + 1.0), Color(0.01, 0.0, 0.025, (0.5 + 0.5 * f) * (0.3 + 0.7 * k)))
+	var edge := Color(accent, 0.55 + 0.35 * k * (0.5 + 0.5 * sin(_t * 5.0)))
+	draw_line(Vector2(-hw, 0.0), Vector2(-hw, depth * 0.7), edge, 3.0)
+	draw_line(Vector2(hw, 0.0), Vector2(hw, depth * 0.7), edge, 3.0)
+	# Aşağı akan halkalar
+	for j in 4:
+		var phase := fposmod(_t * 0.7 + float(j) / 4.0, 1.0)
+		var ry := 30.0 + phase * 420.0
+		var rw := hw * (1.0 - phase * 0.55)
+		draw_arc(Vector2(0.0, ry), rw, 0.0, PI, 18, Color(accent, 0.5 * sin(phase * PI) * k), 3.0)
+	var col := GameFont.YELLOW if state == State.OPEN else Color(0.72, 0.66, 0.8)
+	GameFont.draw_runs_centered(self, [["KAT ", col], [str(next_floor), col]], Vector2(0.0, -92.0), 24)
+	if state == State.OPEN and not _used:
+		var pulse := 0.7 + 0.3 * sin(_t * 6.0)
+		GameFont.draw_runs_centered(self, [["ATLA", GameFont.WHITE]], Vector2(0.0, -62.0), 22, pulse)
+		var bob := 6.0 * sin(_t * 5.0)
+		var ar := PackedVector2Array([Vector2(-14.0, -34.0 + bob), Vector2(0.0, -16.0 + bob), Vector2(14.0, -34.0 + bob)])
+		draw_polyline(ar, Color(GameFont.YELLOW, pulse), 5.0, true)

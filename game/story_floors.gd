@@ -56,6 +56,15 @@ static func secret_kind(floor_no: int, slot: int) -> String:
 ## OLAY ÇİZELGESİ: her olay hikâyede BİR KEZ olur. Kat 4'ün sonunda su baskını -> kat 5'in lobisinde slime; kat 9 lobisinde yazı-tura; kat 10 lobisinde anket.
 ## Bu katların Gölge odasında ödül seçilince su yükselmeye başlar; geçit tepeye taşınır. (Sonraki kat = slime katı.)
 const FLOOD_FLOORS := [4]
+## Su baskını metinleri: başlangıç duyurusu, tırmanış ilerledikçe (MILESTONES oranlarında) çıkan satırlar ve Slime'a düşünce.
+const FLOOD_START := "SU YÜKSELİYOR!  Yukarı tırman."
+const FLOOD_LINES := [
+	"*Tavan çatırdadı. Yukarıdan yağmur giriyor.*",
+	"*Kule içeriden dökülüyor. Sen yukarı gidiyorsun.*",
+	"*Yağmurun sesi kesilmiyor. Su, merdiven aramıyor.*",
+	"*Tepede bir çukur var. Aşağısı, bir sonraki kat.*",
+]
+const SLIME_ARRIVAL := "Yumuşak bir şeyin üstüne düştün."
 
 ## Başka kat sonu olayları (Gölge ödülü alınınca başlar): kat -> tür. "gold_rain" altın yağmuru, "rockfall" taş yağışı,
 ## "blackout" ışıkların sönmesi. Su baskını ayrıca FLOOD_FLOORS'tadır; `end_event()` ikisini birleştirir.

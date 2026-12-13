@@ -104,6 +104,7 @@ var uses := 0
 var in_range := false
 
 var _t := 0.0
+var _squash := 0.0
 var _player: Player
 
 
@@ -156,8 +157,14 @@ func next_text() -> String:
 	return str(pool[i])
 
 
+## Slime'a inince ezilip zıplar (yalnız slime çiziminde görünür).
+func squash() -> void:
+	_squash = 1.0
+
+
 func _process(delta: float) -> void:
 	_t += delta
+	_squash = move_toward(_squash, 0.0, delta * 1.5)
 	if _player == null or not is_instance_valid(_player):
 		_hook_player()
 	in_range = false
@@ -290,7 +297,7 @@ func _draw_placeholder() -> float:
 
 ## Neden geldiği bilinmeyen büyük slime: nefes alıp titreşen yeşil bir kütle.
 func _draw_slime() -> float:
-	var squish := 0.06 * sin(_t * 2.2)
+	var squish := 0.06 * sin(_t * 2.2) + 0.42 * _squash * cos((1.0 - _squash) * 15.0)
 	var rx := 58.0 * (1.0 + squish)
 	var ry := 44.0 * (1.0 - squish)
 	var dome := PackedVector2Array()
