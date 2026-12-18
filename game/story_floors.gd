@@ -61,10 +61,10 @@ const FLOOD_START := "SU YÜKSELİYOR!  Yukarı tırman."
 const FLOOD_LINES := [
 	"*Tavan çatırdadı. Yukarıdan yağmur giriyor.*",
 	"*Kule içeriden dökülüyor. Sen yukarı gidiyorsun.*",
-	"*Yağmurun sesi kesilmiyor. Su, merdiven aramıyor.*",
+	"*Yağmurun sesi kesilmiyor. Tanıdık bir ses bu.*",
 	"*Tepede bir çukur var. Aşağısı, bir sonraki kat.*",
 ]
-const SLIME_ARRIVAL := "Yumuşak bir şeyin üstüne düştün."
+const SLIME_ARRIVAL := "Yumuşak bir şeyin üstüne düştün. Kule bu kez seni tuttu."
 
 ## Başka kat sonu olayları (Gölge ödülü alınınca başlar): kat -> tür. "gold_rain" altın yağmuru, "rockfall" taş yağışı,
 ## "blackout" ışıkların sönmesi. Su baskını ayrıca FLOOD_FLOORS'tadır; `end_event()` ikisini birleştirir.
@@ -78,7 +78,7 @@ const EVENT_NPC := {"yazi_tura": "umbra", "anket": "asansor", "dogum": "umbra", 
 
 ## Kat adları (kat kartında altyazı).
 const FLOOR_TITLES := [
-	"Kulenin Dibi", "İlk Fener", "Boğa'nın Avlusu", "Kapı Bekçileri", "Aynalar Katı", "Bırakılan Kılıç",
+	"Kulenin Dibi", "İlk Fener", "Boğa'nın Avlusu", "Kapı Bekçileri", "Bit Pazarı", "Bırakılan Kılıç",
 	"İkizler ve Aslan", "Terazi Katı", "Su Katı", "Küçük El", "Tutulma", "Son Fener",
 ]
 
@@ -92,10 +92,13 @@ static func event_npc(ev: String) -> String:
 
 
 
-## Hikâye karakteri (tellal/ayna/terazi/su/umbra, bkz. `NpcTalk.pocket_npc`) lobide durur mu? Kat 1 (öğretici) hariç her katta.
-## Eskiden ara odada duruyorlardı; ara oda kalkınca lobiye taşındılar.
+## Hikâye karakteri (tellal/eskici/terazi/su/umbra, bkz. `NpcTalk.pocket_npc`) lobide durur mu? Kat 1 (öğretici) hariç her katta;
+## yalnız lobinin olay karakteri aynı kişiyse (kat 11: doğum günü Umbra'sı) ikinci bir kopyası konmaz.
 static func has_pocket_npc(floor_no: int) -> bool:
-	return floor_no >= 2 and floor_no <= FLOOR_TITLES.size()
+	if floor_no < 2 or floor_no > FLOOR_TITLES.size():
+		return false
+	var ev := lobby_event(floor_no)
+	return ev == "" or event_npc(ev) != NpcTalk.pocket_npc(floor_no)
 
 
 static func lobby_event(floor_no: int) -> String:

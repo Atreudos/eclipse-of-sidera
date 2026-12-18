@@ -10,7 +10,7 @@ signal requested(prop: Prop)
 
 const RANGE_Y := 170.0
 
-const KINDS := ["vazo", "sandalye", "tabela", "tas", "ayna", "kitap", "kova", "mum", "saksi", "saat", "fici", "bayrak"]
+const KINDS := ["vazo", "sandalye", "tabela", "tas", "bavul", "kitap", "kova", "mum", "saksi", "saat", "fici", "bayrak"]
 const TEXTS := {
 	"vazo": [
 		"*Bir vazo. İçinde çiçek yok, ama umut var.*",
@@ -37,17 +37,17 @@ const TEXTS := {
 		"*Taşla bir bağ kurdun. Adını 'Taş' koydun.*",
 		"*Taş hiçbir şey söylemedi. İlk kez bir şeyin sessizliğine saygı duydun.*",
 	],
-	"ayna": [
-		"*Aynada bir sen var. Biraz yorgun görünüyor.*",
-		"*Aynadaki sen göz kırptı. Sen kırpmadın.*",
-		"*Aynaya dil çıkardın. Aynadaki sen daha yaratıcıydı.*",
-		"*Bir an aynada Umbra'yı gördün. Sonra sadece kendini. Ya da tersi.*",
+	"bavul": [
+		"*Bir bavul. Boş görünüyor ama kaldırmaya çalıştın: çok ağır.*",
+		"*Etikette 'GİDİŞ' yazıyor. Dönüş kısmı yırtılmış.*",
+		"*Bavulu salladın. İçinde hiçbir şey yok. Yine de bir şey şıngırdadı.*",
+		"*Etikette kurşun kalemle: 'Geri dönülecek.' Altı iki kez çizilmiş.*",
 	],
 	"kitap": [
 		"*Bir kitap. Son sayfa yırtılmış. Katil kim, hiç bilemeyeceksin.*",
 		"*Kapağında: 'Kule İçin 100 Kolay Adım'. İlk adım: Kuleye girme.*",
 		"*Kitabın içi boş. Sadece bir not: 'Okuduğun için teşekkürler.'*",
-		"*Kenar boşluğuna biri yazmış: 'Gölge yalan söylemez.' Altı çizili.*",
+		"*Kenar boşluğuna biri yazmış: 'Çıkan bir şey bırakır.' Altı çizili.*",
 	],
 	"kova": [
 		"*Bir kova. İçi boş. Kova bu durumdan memnun.*",
@@ -70,7 +70,7 @@ const TEXTS := {
 	"saat": [
 		"*Bir saat. İkisi de 3'ü gösteriyor. Hangi 3 olduğu belli değil.*",
 		"*Saati kulağına dayadın. Tik, tak... sonra 'bekle' diyor gibi.*",
-		"*Saatin arkasında: 'Zaman burada pek ilgilenmiyor.'*",
+		"*Saatin arkasına bir şey kazınmış: 'Hemen dönerim.' Saat, kaç dakikadır 'hemen' olduğunu sayıyor.*",
 		"*Saat durdu. Sonra utanıp yeniden çalıştı. Kimse görmedi.*",
 	],
 	"fici": [
@@ -221,17 +221,14 @@ func _draw_placeholder() -> float:
 			draw_circle(Vector2(-4, -12), 2.0, edge.darkened(0.3))
 			draw_circle(Vector2(8, -8), 1.5, edge.darkened(0.3))
 			return -30.0
-		"ayna":
-			var oval := PackedVector2Array()
-			for i in 24:
-				var a := TAU * float(i) / 24.0
-				oval.append(Vector2(16.0 * cos(a), -44.0 + 30.0 * sin(a)))
-			draw_colored_polygon(oval, Color(0.55, 0.8, 0.95, 0.22))
-			draw_polyline(oval + PackedVector2Array([oval[0]]), edge, 2.5)
-			draw_polyline(PackedVector2Array([Vector2(-4, -62), Vector2(2, -50), Vector2(-3, -42), Vector2(5, -30)]), Color(1, 1, 1, 0.7), 1.5)
-			draw_line(Vector2(0, -14), Vector2(-13, 0), edge, 3.0)
-			draw_line(Vector2(0, -14), Vector2(13, 0), edge, 3.0)
-			return -78.0
+		"bavul":
+			draw_rect(Rect2(-24, -34, 48, 34), fill.lightened(0.08))
+			draw_rect(Rect2(-24, -34, 48, 34), edge, false, 2.5)
+			draw_arc(Vector2(0, -34), 9.0, PI, TAU, 10, edge, 2.5)
+			draw_line(Vector2(-24, -20), Vector2(24, -20), edge.darkened(0.2), 1.5)
+			draw_rect(Rect2(-4, -24, 8, 8), edge.darkened(0.1))
+			draw_rect(Rect2(10, -16, 9, 6), Color(0.92, 0.88, 0.78))
+			return -52.0
 		"kitap":
 			draw_rect(Rect2(-19, -11, 38, 11), fill)
 			draw_rect(Rect2(-19, -11, 38, 11), edge, false, 2.0)

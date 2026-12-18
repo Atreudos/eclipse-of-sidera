@@ -119,7 +119,7 @@ static func _balikci() -> Dictionary:
 	var done := Story.has("ev_balik")
 	return {"speaker": "Kuru Balıkçı", "start": "done" if done else "a", "nodes": {
 		"a": {"text": "*Elinde olta, ayağında çizme, etrafında su yok. Yerdeki çatlağa olta sallıyor.*", "next": "b"},
-		"b": {"text": "Üç gündür bir şey tutmadım. Ama yarın su katına çıkıyoruz, şansım dönecek. Çorba ister misin?", "choices": [
+		"b": {"text": "Üç gündür bir şey tutmadım. Dördüncü kattaki selin balıkları buralara kaçtı diyorlardı. Çorba ister misin?", "choices": [
 			{"text": "İste", "next": "yes"},
 			{"text": "Çatlağa bakmak", "next": "crack"},
 			{"text": "İstemem", "next": "no", "cancel": true}]},
