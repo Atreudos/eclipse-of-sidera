@@ -93,8 +93,10 @@ var shop_stock: ShopStock = null
 var reward_choice: RewardChoice = null
 ## Son katın Gölge'si yenildi.
 var won := false
-## false iken hikâye konuşmaları (Gölge'nin kat sonu sözleri, final) açılmaz. Testler kapatır.
+## false iken hikâye konuşmaları (Gölge'nin kat sonu sözleri, final, açılış öncesi sahneler) açılmaz. Testler kapatır.
 var story_enabled := true
+## Son Gölge odasına girişte oynayan hikâye sahnesi (oynamıyorsa null). Sahne bitene kadar oyun durur, savaş sonra başlar.
+var final_cut: StoryScene = null
 ## Geliştirme/ekran görüntüsü: oda numarası -> zorunlu yerleşim adı.
 var dev_layouts := {}
 ## Zafer ekranı açıldı.
@@ -333,6 +335,7 @@ func _ready() -> void:
 	add_child(art_fx)
 	EventBus.enemy_died.connect(_on_enemy_died)
 	EventBus.combo_ended.connect(_on_combo_ended)
+	EventBus.boss_phase.connect(_on_boss_phase)
 	var has_prev := start > 0 and (not floors_enabled or int(loc_of(start)["slot"]) > 0)
 	if has_prev:
 		_build_room(start - 1)  # sol sınır: önceki odanın kapısı (kapanır)
@@ -358,6 +361,10 @@ func _exit_tree() -> void:
 		EventBus.enemy_died.disconnect(_on_enemy_died)
 	if EventBus.combo_ended.is_connected(_on_combo_ended):
 		EventBus.combo_ended.disconnect(_on_combo_ended)
+	if EventBus.boss_phase.is_connected(_on_boss_phase):
+		EventBus.boss_phase.disconnect(_on_boss_phase)
+	if final_cut != null and get_tree() != null:
+		get_tree().paused = false  # sahne oynarken çıkıldıysa oyun donuk kalmasın
 
 
 ## Odayı (yoksa) kurar. Odalar sıralı yan yana dizilir: oda i, oda i-1'in sağ kenarında başlar (kat başında x = 0).
@@ -442,9 +449,12 @@ func _enter_room(index: int, first: bool = false, announce: bool = true) -> void
 		_place_lobby_extras(room)
 		floor_changed.emit(room.floor_no)
 		EventBus.floor_entered.emit(room.floor_no)
-	if announce:
-		_announce_room(room)
-	room.begin_encounter(ENTER_DELAY)
+	if _wants_final_cut(room):
+		_play_final_cut(room)  # duyuru ve savaş sahne bitince başlar
+	else:
+		if announce:
+			_announce_room(room)
+		room.begin_encounter(ENTER_DELAY)
 	EventBus.room_entered.emit(index)
 	room_changed.emit(index)
 	save_checkpoint()
@@ -473,6 +483,52 @@ func _set_hud_room(room: Room, wave_now: int, wave_total: int, is_cleared: bool)
 		hud.overlay.lantern_total = FloorPlan.FLOOR_COUNT
 	else:
 		hud.set_room(room.index + 1, wave_now, wave_total, is_cleared)
+
+
+## Son kattaki Gölge odasına girilirken kısa bir hikâye sahnesi oynar mı (hikâye modu, sahne zaten oynamıyorsa).
+func _wants_final_cut(room: Room) -> bool:
+	return story_enabled and floors_enabled and final_cut == null and room.kind == FloorPlan.Kind.BOSS and FloorPlan.is_final_floor(room.floor_no)
+
+
+## Final sahnesini üst bir katmanda oynatır; oyun durur. İlk görüşte uzun, sonrakilerde kısa sürüm (`cut_final_seen`).
+func _play_final_cut(room: Room) -> void:
+	var first := not Story.has("cut_final_seen")
+	Story.set_flag("cut_final_seen")
+	var layer := CanvasLayer.new()
+	layer.name = "FinalCutLayer"
+	layer.layer = 120
+	layer.process_mode = Node.PROCESS_MODE_ALWAYS
+	add_child(layer)
+	var sc := StoryScene.new()
+	sc.name = "FinalCut"
+	sc.beats = StoryScripts.final_boss(first)
+	layer.add_child(sc)
+	final_cut = sc
+	get_tree().paused = true
+	sc.finished.connect(_on_final_cut_finished.bind(room, layer), CONNECT_ONE_SHOT)
+
+
+func _on_final_cut_finished(_skipped: bool, room: Room, layer: CanvasLayer) -> void:
+	final_cut = null
+	if is_instance_valid(layer):
+		layer.queue_free()
+	if is_inside_tree():
+		get_tree().paused = false
+	if room == null or not is_instance_valid(room) or current_room() != room:
+		return
+	_announce_room(room)
+	room.begin_encounter(ENTER_DELAY)
+
+
+## Son Gölge ikinci evreye geçerken (yalnız bu savaşta): yarım saniyelik ağır çekim ve tek satırlık çığlık.
+func _on_boss_phase(boss: Node, phase: int) -> void:
+	if phase < 2 or not story_enabled or not floors_enabled or hud == null:
+		return
+	var room := current_room()
+	if room == null or not FloorPlan.is_final_floor(room.floor_no) or boss == null or not is_instance_valid(boss):
+		return
+	hud.announcer.push("BENİ DE GÖTÜR.", Color(0.82, 0.62, 1.0), 60, 2.4)
+	EventBus.screen_shake.emit(9.0, 0.5)
 
 
 func _announce_room(room: Room) -> void:
@@ -953,7 +1009,7 @@ func _side_switch() -> void:
 			hud.announcer.push("ARA ODA", GameFont.YELLOW, 52, 1.4)
 		elif _side_kind == "finale":
 			hud.announcer.push("ZİRVE", GameFont.YELLOW, 60, 2.0)
-			hud.announcer.push("*Işıkta üç gölge bekliyor. Yürü.*", GameFont.WHITE, 28, 2.6)
+			hud.announcer.push("*Koridorda üç şey seni bekliyor: bir bekleyen, bir iz, bir söz.*", GameFont.WHITE, 28, 2.6)
 		elif _side_kind == "key":
 			hud.announcer.push("Parkurun sonunda bir şey parlıyor.", GameFont.WHITE, 28, 2.4)
 	else:
@@ -1168,7 +1224,7 @@ func start_end_event(room: Room) -> bool:
 			hud.announcer.push("IŞIKLAR GİTTİ.  Karanlıkta bir şey parlıyor olabilir.", GameFont.YELLOW, 34, 3.0)
 			bo.finished.connect(func() -> void:
 				if is_instance_valid(hud):
-					hud.announcer.push("*Işıklar geri geldi. Fener 'ben değildim' dedi.*", GameFont.WHITE, 28, 2.4))
+					hud.announcer.push("*Işıklar geri geldi. Karanlıkta biri 'ben buradayım' demiş gibiydi.*", GameFont.WHITE, 28, 2.4))
 		_:
 			return false
 	return true
@@ -1316,6 +1372,8 @@ func _on_combo_ended(hits: int, parries: int, _damage: int) -> void:
 
 func _on_player_died() -> void:
 	hud.set_summary(stats)
+	if story_enabled and floors_enabled:
+		hud.overlay.whisper = NpcTalk.death_whisper(NpcTalk.deaths() + 1)
 	_finish_run(true)
 
 

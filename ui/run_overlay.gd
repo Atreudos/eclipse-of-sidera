@@ -23,6 +23,8 @@ var wave_total := 0
 ## Oda temizlendi: sağa ilerle okunu göster.
 var cleared := false
 var dead := false
+## Ölüm ekranının altında görünen tek satırlık fısıltı (hikâye kipinde dolar; boşsa çizilmez).
+var whisper := ""
 ## Deneme (god) modu açık: üstte rozet gösterilir.
 var god_mode := false
 ## Altın miktarı (sağ üstte).
@@ -227,25 +229,25 @@ func _draw_card(w: float, h: float) -> void:
 ## Sonlara göre kapanış kartları (her biri CARD_T sn); son kartın ardından "SON: ..." başlığı gelir.
 const EPILOGUES := {
 	"birlikte": {"title": "SON: BİRLİKTE", "cards": [
-		"On bir kırıntı birleşti. Kule, aldığı her hatırayı geri verdi.",
-		"Küçük el, Sidera'nın eline sığdı. Mira artık bekçi değildi. Sadece Mira'ydı.",
-		"Umbra'nın elini de tuttu. Özlem, ona ait bir şeydi; onu bırakmadı.",
-		"Üçü kapıdan yan yana çıktı. Kimse kimseyi beklemedi.",
-		"Arkalarında kule boş kaldı. Ve yine de yanıyordu.",
+		"On bir kırıntı birleşti. Kule aldığı her hatırayı geri verdi: yağmuru, açık kapıyı, tek bir küçük eldiveni.",
+		"Sidera, Umbra'nın elini tuttu. 'Hemen dönerim' diyen ses ile 'beni de götür' diyen ses ilk kez aynı yerde buluştu.",
+		"Kapıda küçük bir ışık bekliyordu. 'Döndüm,' dedi Sidera. 'Geç kaldın,' dedi Mira. Sonra ekledi: 'Gel.'",
+		"Üçü kapıdan yan yana çıktı. Yağmur dinmişti. Kimse kimseyi beklemedi.",
+		"Arkalarında kule boş kaldı ve yine de yandı. Uzun zamandır soran fenere Sidera nihayet cevap verdi: 'Duyuyorum.'",
 	]},
 	"yen": {"title": "SON: YALNIZ IŞIK", "cards": [
-		"Dönmek istemeyi bıraktı. Umbra ışığın içinde, yumuşakça söndü.",
-		"Mira kapıda durdu. 'Hemen dönerim' demek yerine, ilk kez 'hoşça kal' dedi.",
+		"Dönmek istemeyi bıraktı. Umbra ışığın içinde yumuşakça söndü; 'hemen dönerim' sözü ilk kez ağırlığını yitirdi.",
+		"Mira kapıda durdu. Sidera 'hemen dönerim' demedi. Mira da ilk kez 'bekliyorum' demedi; 'hoşça kal' dedi.",
 		"Sidera ışığa yürüdü. Yol hiç bu kadar aydınlık olmamıştı.",
-		"Kendi ayak seslerinden başka bir şey duymuyordu.",
-		"Fenerler hep yandı. Ama yanında kimse yoktu.",
+		"Aşağıdan, çok uzaktan bir ses sordu: 'Beni duyabiliyor musun?' Sidera duydu. Dönmedi; ama el salladı.",
+		"Fenerler hep yandı. Gökyüzü ayakta kaldı. Yanında yalnızca kendi ışığı vardı.",
 	]},
 	"tutulma": {"title": "SON: TUTULMA", "cards": [
-		"Sidera özlemini taşımayı seçti. Umbra gölgesine katıldı.",
+		"Sidera özlemini taşımayı seçti. Umbra gölgesine katıldı; sözün ağırlığı ikiye bölündü.",
 		"Işık ve gölge birbirine karıştı. Küçük el, ikisinin arasında sıcak kaldı.",
-		"Mira fenerini indirdi. Artık yol gösterecek kimse yoktu; gerek de kalmamıştı.",
-		"Kule ikisini de taşıdı. Kimseyi geride bırakmadı.",
-		"Tutulma bitmedi. Sadece artık korkutmuyordu.",
+		"Mira fenerini indirdi. 'Dönerim,' dedi Sidera. Bu kez 'hemen' demedi. Mira başını salladı: 'Biliyorum.'",
+		"Kule ikisini de taşıdı. Kimse geride kalmadı; ama kimse de tam olarak dönmedi.",
+		"Tutulma bitmedi; sadece artık korkutmuyordu. Aşağıdan biri sordu: 'Beni duyabiliyor musun?' Sidera, yukarıdan: 'Duyuyorum.'",
 	]},
 }
 const CARD_T := 4.4
@@ -402,6 +404,9 @@ func _draw_death(w: float, h: float) -> void:
 	var blink := 0.65 + 0.35 * sin(_t * 4.0)
 	var k_hint := clampf((_dead_t - 0.9) / 0.3, 0.0, 1.0)
 	GameFont.draw_runs_centered(self, [["M", GameFont.YELLOW], ["  ANA MENÜ", GameFont.WHITE]], Vector2(w * 0.5, h * 0.82), 28, k_hint * blink)
+	if whisper != "":
+		var k_whisper := clampf((_dead_t - 1.4) / 0.8, 0.0, 1.0)
+		GameFont.draw_centered(self, whisper, Vector2(w * 0.5, h * 0.92), 26, Color(0.82, 0.62, 1.0, 0.85 * k_whisper))
 
 
 ## 83.4 -> "1:23"

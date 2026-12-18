@@ -30,6 +30,7 @@ func _ready() -> void:
 	# oyun dünyası (_new_world) ise normal duraklatılabilir kalır.
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_start_msec = Time.get_ticks_msec()
+	SceneRouter.intro_enabled = false  # açılış hikâyesi koşu sahnesine geçişi bekleyen testleri bozmasın (kendi testi açar)
 	_run_all()
 
 
@@ -194,6 +195,7 @@ func _run_all() -> void:
 		"burc_farkli": _test_distinct_enemies,
 		"umbra_kacis": _test_umbra_escape,
 		"son_kapanis": _test_epilogue,
+		"hikaye_sahne": _test_story_scene,
 		"zirve": _test_zirve,
 		"fener": _test_fener,
 		"silah_nisangah": _test_auto_aim,
@@ -9410,6 +9412,51 @@ func _test_story_text() -> void:
 	Story.set_flag("mira_beat_5")
 	check(NpcTalk.dialogue("mira", 5)["start"] == "hub", "anlatım dinlenmişse doğrudan konu menüsü")
 	check(NpcTalk.act_of(1) == 0 and NpcTalk.act_of(4) == 0 and NpcTalk.act_of(5) == 1 and NpcTalk.act_of(17) == 4 and NpcTalk.act_of(18) == 4, "perde sınırları")
+	# "Ayna" tekrarı: hiçbir hikâye metninde (konuşma, olay, eşya sözü, kat adı, kapanış, sahne) geçmez; eşya adları bunun dışındadır.
+	Story.set_flag("shards", 3)
+	var corpus := {}
+	for id in NpcTalk.ids():
+		for f in range(1, FloorPlan.FLOOR_COUNT + 1):
+			corpus["%s_%d" % [id, f]] = JSON.stringify(NpcTalk.dialogue(id, f))
+	for ev in StoryFloors.LOBBY_EVENTS.values():
+		corpus["olay_" + str(ev)] = JSON.stringify(StoryFloors.event_dialogue(str(ev)))
+	corpus["props"] = JSON.stringify(Prop.TEXTS) + JSON.stringify(Prop.DOOR_LINES)
+	corpus["katlar"] = JSON.stringify(StoryFloors.FLOOR_TITLES)
+	corpus["kapanis"] = JSON.stringify(RunOverlay.EPILOGUES)
+	corpus["golge"] = JSON.stringify(NpcTalk.UMBRA_AFTER) + JSON.stringify(NpcTalk.ending_dialogue(0)) + JSON.stringify(NpcTalk.ending_dialogue(NpcTalk.SHARD_TOTAL))
+	corpus["sahneler"] = JSON.stringify(StoryScripts.intro()) + JSON.stringify(StoryScripts.final_boss(true)) + JSON.stringify(StoryScripts.final_boss(false))
+	var rx := RegEx.create_from_string("(?i)(^|[^a-zçğıöşü])ayna")
+	var hits: Array[String] = []
+	for k in corpus:
+		if rx.search(str(corpus[k])) != null:
+			hits.append(str(k))
+	check(hits.is_empty(), "hikâye metinlerinde 'ayna' geçmiyor (%s)" % ", ".join(hits))
+	check(not NpcTalk.NPCS.has("ayna") and NpcTalk.NPCS.has("eskici") and NpcTalk.pocket_npc(5) == "eskici" and NpcTalk.pocket_npc(6) == "eskici", "Kırık Ayna yerine Eskici kat 5-6'da")
+	check(Prop.KINDS.has("bavul") and not Prop.KINDS.has("ayna") and Prop.TEXTS.has("bavul"), "ayna eşyası yerine bavul")
+	check(StoryFloors.floor_title(5) == "Bit Pazarı", "kat 5'in adı Bit Pazarı")
+	# Ölüm sayısına göre Mira (kat 1): her yeni ölümde bir kez selam verir
+	check(NpcTalk.death_greeting(1) == NpcTalk.DEATH_GREETINGS[1] and NpcTalk.death_greeting(4) == NpcTalk.DEATH_GREETINGS[3] and NpcTalk.death_greeting(50) == NpcTalk.DEATH_GREETINGS[10], "ölüm selamı en yakın alt eşiği seçer")
+	check(NpcTalk.death_whisper(1) != NpcTalk.death_whisper(2) and NpcTalk.death_whisper(1) == NpcTalk.death_whisper(1 + NpcTalk.DEATH_WHISPERS.size()), "ölüm fısıltısı ölüm sayısına göre döner")
+	Story.reset_fallback()
+	var dslot := SaveSlot.create(0, "Deneme", Difficulty.Level.NORMAL)
+	GameState.slot = dslot
+	check(NpcTalk.deaths() == 0 and NpcTalk.dialogue("mira", 1)["start"] == "b0", "kayıtlı yeni profil: ölüm yok, Mira ilk anlatımla başlar")
+	dslot.records["deaths"] = 2
+	var intro_d := NpcTalk.dialogue("mira", 1)
+	var last_b: Dictionary = intro_d["nodes"]["b%d" % (NpcTalk.MIRA_BEATS[1].size() - 1)]
+	check(str(last_b["set"]).contains("mira_deaths_seen=2"), "ilk anlatımın sonunda ölüm sayısı yazılır (ilk karşılaşmada selam çıkmaz)")
+	Dialogue.apply_set(str(last_b["set"]))
+	check(NpcTalk.dialogue("mira", 1)["start"] == "hub", "anlatım ve selam sonrası doğrudan konu menüsü")
+	dslot.records["deaths"] = 3
+	var greet := NpcTalk.dialogue("mira", 1)
+	check(greet["start"] == "dg" and str(greet["nodes"]["dg"]["text"]) == NpcTalk.death_greeting(3) and Dialogue.problems(greet).is_empty(), "yeni ölümden sonra kat 1'de Mira selam verir")
+	Dialogue.apply_set(str(greet["nodes"]["dg"]["set"]))
+	check(NpcTalk.dialogue("mira", 1)["start"] == "hub", "selam bir kez söylenir")
+	Story.set_flag("mira_beat_2")
+	dslot.records["deaths"] = 9
+	check(NpcTalk.dialogue("mira", 2)["start"] == "hub", "selam yalnız kat 1'de")
+	GameState.slot = null
+	Story.reset_fallback()
 	GameState.slot = saved_slot
 	Story.reset_fallback()
 
@@ -10042,7 +10089,7 @@ func _test_zirve() -> void:
 	check(Dialogue.visible_choices(Finale.dialogue("umbra_son")["nodes"]["pick"]).size() == 2, "kırıntı eksik: Umbra iki yol sunar")
 	Story.set_flag("shards", NpcTalk.SHARD_TOTAL)
 	Finale.begin()
-	check(Dialogue.visible_choices(Finale.dialogue("umbra_son")["nodes"]["pick"]).size() == 3, "17 kırıntı: üçüncü yol açılır")
+	check(Dialogue.visible_choices(Finale.dialogue("umbra_son")["nodes"]["pick"]).size() == 3, "11 kırıntı: üçüncü yol açılır")
 	check(Finale.door_block_reason() != "" and not Story.has("ending"), "başlangıçta KAPI kilitli, son seçilmemiş")
 	Story.set_flag("fin_mira", true)
 	check(Finale.door_block_reason() != "", "yalnız Mira'yla konuşunca da kilitli")
@@ -10056,6 +10103,7 @@ func _test_zirve() -> void:
 	run.story_enabled = true
 	await _frames(5)
 	var room := await _run_to_boss_room(run, FloorPlan.FLOOR_COUNT)
+	await _skip_final_cut(run)
 	await _wait_until(func() -> bool: return room.alive_count() >= 1, 360)
 	run.skip_room()
 	await _frames(10)
@@ -11190,6 +11238,16 @@ func _test_new_events() -> void:
 			var ev_npc := lb.get_node_or_null("Npc_" + StoryFloors.event_npc(StoryFloors.lobby_event(f)))
 			check(ev_npc == null or ev_npc == pn or absf(ev_npc.position.x - pn.position.x) > 200.0, "kat %d: karakterler üst üste binmiyor" % f)
 			check(Dialogue.problems(NpcTalk.dialogue(pid, f)).is_empty(), "kat %d: %s konuşması geçerli" % [f, pid])
+	check(not StoryFloors.has_pocket_npc(11) and StoryFloors.event_npc(StoryFloors.lobby_event(11)) == "umbra", "kat 11: olay karakteri zaten Umbra, ikinci bir Umbra konmaz")
+	run.current = FloorPlan.index_of(10, 5)
+	run.dev_next_floor()
+	await _frames(6)
+	var lb11 := run.current_room()
+	var umbras := 0
+	for ch in lb11.get_children():
+		if ch is Npc and (ch as Npc).npc_id == "umbra":
+			umbras += 1
+	check(lb11.floor_no == 11 and umbras == 1, "kat 11 lobisinde tek Umbra var (%d)" % umbras)
 	p.queue_free()
 	Story.reset_fallback()
 	Chest.opened_ids = {}
@@ -11415,3 +11473,161 @@ func _test_item_tradeoffs() -> void:
 	check(n1 == 1 and n2 == 1, "Kumarbaz Zarı: her odada tek bir zar etkisi var")
 	inv.clear_all()
 	check(not p.statuses.keys().any(func(k): return str(k).begins_with("zar_")), "çıkarınca zar etkisi kalkar")
+
+
+## Son Gölge odasındaki hikâye sahnesi oynuyorsa geçer ve oyunun devam etmesini bekler (hikâye kipindeki testler).
+func _skip_final_cut(run: RunController) -> void:
+	if run.final_cut == null:
+		return
+	run.final_cut.skip()
+	await _wait_until_real(func() -> bool: return run.final_cut == null, 5.0)
+	await _frames(2)
+
+
+## Hikâye sahnesi: metin şekli, oynatıcı akışı, açılışın yönlendirmesi, son Gölge öncesi sahne.
+func _test_story_scene() -> void:
+	await _new_world("Hikâye sahnesi: açılış yönlendirmesi, oynatıcı akışı, final sahnesi")
+	Story.reset_fallback()
+	# --- metin şekli
+	var scripts := {"açılış": StoryScripts.intro(), "final (ilk)": StoryScripts.final_boss(true), "final (tekrar)": StoryScripts.final_boss(false)}
+	for nm in scripts:
+		var beats: Array = scripts[nm]
+		check(beats.size() >= 1, "%s: sahne dolu (%d beat)" % [nm, beats.size()])
+		var bad := 0
+		for b: Dictionary in StoryScene.normalize(beats):
+			var lines: Array = b["lines"]
+			if not (str(b["art"]) in StoryArt.KNOWN) or lines.is_empty():
+				bad += 1
+			for l: Dictionary in lines:
+				if str(l["t"]).strip_edges() == "" or str(l["t"]).length() > 90:
+					bad += 1
+		check(bad == 0, "%s: her beat'in bilinen bir resmi ve kısa, dolu satırları var" % nm)
+	check(StoryScripts.intro().size() <= 10, "açılış kısa kalır (en çok 10 beat)")
+	check(StoryScripts.final_boss(false).size() < StoryScripts.final_boss(true).size(), "final sahnesi tekrar görülünce kısalır")
+	var norm := StoryScene.normalize([{"art": "flame", "lines": ["a", {"t": "b", "wait": true}]}])
+	check(norm.size() == 1 and (norm[0]["lines"] as Array).size() == 2 and not bool(norm[0]["lines"][0]["wait"]) and bool(norm[0]["lines"][1]["wait"]) and str(norm[0]["lines"][1]["t"]) == "b", "normalize: düz yazı ve {t, wait} tek biçime gelir")
+	# --- oynatıcı akışı
+	var sc := StoryScene.new()
+	sc.beats = [{"art": "flame", "lines": ["Bu satır yavaş yavaş yazılıyor, acele etme.", "iki"]}, {"art": "sky", "lines": ["üç"]}]
+	sc.play_sounds = false
+	var fin := []
+	sc.finished.connect(func(sk: bool) -> void: fin.append(sk))
+	_world.add_child(sc)
+	check(sc.is_playing() and sc.current_beat() == -1, "başta karartma var, beat henüz yok")
+	check(await _wait_until_real(func() -> bool: return sc.current_beat() == 0, 4.0), "karartma bitince ilk beat başlar")
+	sc._accept()
+	check(sc._line == 0 and sc._chars < 3.0, "beat başındaki ilk basış sayılmaz (tuş yığılması atlatmaz)")
+	await _wait_until_real(func() -> bool: return sc._beat_t > StoryScene.ACCEPT_GUARD + 0.05, 2.0)
+	sc._accept()
+	check(sc._chars >= 42.0 and sc._line == 0, "basış yazıyı bitirir")
+	sc._accept()
+	check(sc._line == 1, "ikinci basış sıradaki satıra geçer")
+	sc._accept()
+	sc._accept()
+	check(await _wait_until_real(func() -> bool: return sc.current_beat() == 1, 3.0), "son satırdan sonra basış sonraki beat'e geçer")
+	await _wait_until_real(func() -> bool: return sc._beat_t > StoryScene.ACCEPT_GUARD + 0.05, 2.0)
+	sc._accept()
+	sc._accept()
+	check(await _wait_until_real(func() -> bool: return fin.size() == 1, 5.0) and fin[0] == false, "son beat bitince finished(atlanmadı)")
+	await _frames(3)
+	check(not is_instance_valid(sc), "sahne kendini siler")
+	var sc2 := StoryScene.new()
+	sc2.beats = [{"art": "eclipse", "lines": ["x"]}]
+	sc2.play_sounds = false
+	var fin2 := []
+	sc2.finished.connect(func(sk: bool) -> void: fin2.append(sk))
+	_world.add_child(sc2)
+	await _frames(3)
+	sc2.skip()
+	check(await _wait_until_real(func() -> bool: return fin2.size() == 1, 5.0) and fin2[0] == true, "skip(): finished(atlandı)")
+	var sc3 := StoryScene.new()
+	sc3.beats = [{"art": "flame", "lines": ["x"]}]
+	sc3.skippable = false
+	sc3.play_sounds = false
+	_world.add_child(sc3)
+	var esc := InputEventKey.new()
+	esc.keycode = KEY_ESCAPE
+	esc.pressed = true
+	await _wait_until_real(func() -> bool: return sc3.current_beat() == 0, 4.0)
+	sc3._input(esc)
+	check(sc3.is_playing() and sc3._state == StoryScene.State.PLAY, "geçilemez sahnede Esc işlemez")
+	sc3.queue_free()
+	# --- açılışın yönlendirmesi
+	_clean_saves()
+	var went := [""]
+	SceneRouter.hook = func(path: String) -> void: went[0] = path
+	SceneRouter.intro_enabled = true
+	var slot := SaveSlot.create(0, "Deneme", Difficulty.Level.NORMAL)
+	GameState.begin_session(slot, GameMode.Kind.NORMAL)
+	check(SceneRouter.needs_intro(GameMode.Kind.NORMAL), "yeni profil: açılış gösterilir")
+	check(not SceneRouter.needs_intro(GameMode.Kind.ENDLESS), "sınırsız modda açılış yok")
+	SceneRouter.go_game(get_tree(), GameMode.Kind.NORMAL)
+	check(went[0] == SceneRouter.INTRO, "oyuna geçerken önce açılış sahnesi")
+	var scr := IntroScreen.new()
+	_world.add_child(scr)
+	await _frames(3)
+	check(scr.scene != null and scr.scene.beats.size() == StoryScripts.intro().size(), "açılış ekranı sahneyi kurar")
+	went[0] = ""
+	scr.scene.skip()
+	check(await _wait_until_real(func() -> bool: return went[0] != "", 6.0), "açılış bitince oyun sahnesine geçilir")
+	check(went[0] == SceneRouter.RUN and Story.has("intro_seen"), "bayrak yazıldı, koşu sahnesine gidildi")
+	check(not SceneRouter.needs_intro(GameMode.Kind.NORMAL), "izlenmiş profilde açılış bir daha çıkmaz")
+	var saved := SaveStore.load_slot(0)
+	check(saved != null and bool(saved.story.get("intro_seen", false)), "bayrak kayda da yazıldı")
+	Story.set_flag("intro_seen", false)
+	GameState.resume_run = {"floor": 1}
+	check(not SceneRouter.needs_intro(GameMode.Kind.NORMAL), "devam edilen koşuda açılış yok")
+	GameState.resume_run = {}
+	SceneRouter.intro_enabled = false
+	check(not SceneRouter.needs_intro(GameMode.Kind.NORMAL), "kapatılınca açılış yok")
+	SceneRouter.hook = Callable()
+	SceneRouter.intro_enabled = false
+	_end_saves()
+	await _frames(2)
+	# --- son Gölge odasında sahne
+	Story.reset_fallback()
+	GameState.god_mode = true
+	var run := _start_run(9191, true)
+	run.story_enabled = true
+	await _frames(5)
+	var room := await _run_to_boss_room(run, FloorPlan.FLOOR_COUNT)
+	check(run.final_cut != null and get_tree().paused, "son Gölge odasına girince sahne oynar, oyun durur")
+	check(room.state != Room.State.ACTIVE and room.alive_count() == 0, "savaş sahne bitene kadar başlamaz")
+	check(run.final_cut != null and run.final_cut.beats.size() == StoryScripts.final_boss(true).size(), "ilk görüşte uzun sürüm")
+	check(Story.has("cut_final_seen"), "görüldü bayrağı yazıldı")
+	await _skip_final_cut(run)
+	check(run.final_cut == null and not get_tree().paused, "sahne bitince oyun devam eder")
+	check(await _wait_until(func() -> bool: return room.alive_count() >= 1, 400), "sahneden sonra savaş başlar (Gölge doğar)")
+	var u: Umbra = null
+	for e in get_tree().get_nodes_in_group("boss"):
+		u = e as Umbra
+	if u != null:
+		var before := run.hud.announcer.count()
+		EventBus.boss_phase.emit(u, 2)
+		check(run.hud.announcer.count() == before + 1, "ikinci evrede tek satırlık çığlık duyurulur")
+		EventBus.boss_phase.emit(u, 1)
+		check(run.hud.announcer.count() == before + 1, "birinci evre duyuru yapmaz")
+	GameState.god_mode = false
+	run.queue_free()
+	await _frames(2)
+	# ikinci giriş: kısa sürüm; sahne oynarken çıkılırsa oyun donuk kalmaz
+	var run2 := _start_run(9192, true)
+	run2.story_enabled = true
+	await _frames(5)
+	GameState.god_mode = true
+	await _run_to_boss_room(run2, FloorPlan.FLOOR_COUNT)
+	check(run2.final_cut != null and run2.final_cut.beats.size() == StoryScripts.final_boss(false).size(), "ikinci görüşte kısa sürüm")
+	run2.queue_free()
+	await _frames(3)
+	check(not get_tree().paused, "sahne oynarken koşu kapanırsa oyun donuk kalmaz")
+	GameState.god_mode = false
+	# hikâyesiz koşu (testler, sınırsız) sahneyi oynatmaz
+	var run3 := _start_run(9193, true)
+	await _frames(5)
+	GameState.god_mode = true
+	await _run_to_boss_room(run3, FloorPlan.FLOOR_COUNT)
+	check(run3.final_cut == null and not get_tree().paused, "story_enabled kapalıyken sahne yok")
+	GameState.god_mode = false
+	run3.queue_free()
+	await _frames(2)
+	Story.reset_fallback()
