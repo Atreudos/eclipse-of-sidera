@@ -20,14 +20,20 @@ func _ready() -> void:
 	ov.size = Vector2(1280, 720)
 	ov.victory = true
 	ov.ending = "birlikte"
-	ov.shards = 17
+	ov.shards = 11
 	ov.summary = {"kills": 212, "rooms_cleared": 98, "best_combo": 31, "time": 3710.0, "floor": 18, "room": 6}
 	layer.add_child(ov)
 	await get_tree().process_frame
-	for spec in [["card1", 1.8], ["card3", 2.0 * RunOverlay.CARD_T + 2.0], ["title", 4.0 * RunOverlay.CARD_T + 0.6]]:
-		ov._victory_t = float(spec[1])
-		await get_tree().process_frame
-		await _shot(str(spec[0]))
+	for ending in ["birlikte", "yen", "tutulma"]:
+		ov.ending = ending
+		for spec in [["card1", 1.8], ["card5", 4.0 * RunOverlay.CARD_T + 2.0]]:
+			ov._victory_t = float(spec[1])
+			await get_tree().process_frame
+			await _shot("%s_%s" % [ending, spec[0]])
+	ov.ending = "birlikte"
+	ov._victory_t = 5.0 * RunOverlay.CARD_T + 0.6
+	await get_tree().process_frame
+	await _shot("title")
 	ov._victory_t = ov.epilogue_time() + 3.0
 	await get_tree().process_frame
 	await _shot("summary")
