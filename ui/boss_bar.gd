@@ -126,7 +126,7 @@ func _draw() -> void:
 	var x := (w - BAR_W) * 0.5
 	var r := Rect2(x, TOP, BAR_W, BAR_H)
 	var accent := FILL_ENRAGED if _phase >= 2 else FILL_NORMAL
-	GameFont.draw_runs_centered(self, [["GÖLGE", GameFont.WHITE], ["  ·  KAT %d" % _floor, GameFont.YELLOW]], Vector2(w * 0.5, TOP - 22.0), 24, a)
+	GameFont.draw_runs_centered(self, [["GÖLGE", GameFont.WHITE], ["  ·  KAT %d" % FloorPlan.floor_of_tier(_floor), GameFont.YELLOW]], Vector2(w * 0.5, TOP - 22.0), 24, a)
 	draw_rect(r.grow(5.0), Color(0.04, 0.02, 0.08, 0.88 * a))
 	draw_rect(r, Color(0.16, 0.08, 0.2, a))
 	draw_rect(Rect2(x, TOP, BAR_W * _ghost, BAR_H), Color(1.0, 0.92, 0.85, 0.5 * a))

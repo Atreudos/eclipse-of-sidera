@@ -6132,6 +6132,10 @@ func _test_menu_pause() -> void:
 func _test_floor_plan() -> void:
 	print("\nKat planı: 12 kat x 6 oda (lobi, 4 savaş, Gölge), tur ilerlemesi, temalar")
 	check(FloorPlan.ROOMS_PER_FLOOR == 6 and FloorPlan.FLOOR_COUNT == 12 and FloorPlan.COMBAT_ROOMS == 4, "kat başına 6 oda (4 savaş), toplam 12 kat")
+	var tier_round := true
+	for f in range(1, FloorPlan.FLOOR_COUNT + 1):
+		tier_round = tier_round and FloorPlan.floor_of_tier(FloorPlan.tier_of(f)) == f
+	check(tier_round and FloorPlan.floor_of_tier(18) == 12 and FloorPlan.floor_of_tier(5) == 5, "Gölge çubuğu için aşama -> kat: 18 = kat 12, katsız aşama kendisi")
 	var lobbies := 0
 	var combats := 0
 	var bosses := 0

@@ -58,6 +58,13 @@ static func tier_of(floor_no: int) -> int:
 	return TIERS[clampi(floor_no, 1, FLOOR_COUNT) - 1]
 
 
+## `tier_of`'un tersi: güç aşaması hangi kata ait? (Gölge çubuğu "KAT 12" yazsın, "KAT 18" değil.) Aşama hiçbir katın değilse
+## (sınırsız şerit gibi geliştirme kipleri) aşamanın kendisi döner.
+static func floor_of_tier(tier: int) -> int:
+	var i := TIERS.find(tier)
+	return tier if i < 0 else i + 1
+
+
 ## Temanın sırası (0..4) ve temanın içinde kaçıncı kat olduğu (ton kayması için).
 static func theme_index(floor_no: int) -> int:
 	return THEME_OF_FLOOR[clampi(floor_no, 1, FLOOR_COUNT) - 1]
