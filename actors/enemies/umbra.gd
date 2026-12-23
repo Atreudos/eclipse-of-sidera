@@ -4,7 +4,8 @@ extends EnemyBase
 ##
 ## Okunabilirlik kuralları Taurus'la aynıdır: ALTIN uyarı = parry'le (sersemler, cezalandır), KIRMIZI uyarı = kaç/dash.
 ## Gölge'nin kendine özgü kuralları:
-##  - POISE: kısa sürede 3 vuruş yersen "poise" kırılır: 1.5 sn zırhlanır ve hemen karşılık verir (tek kombo serbest, art arda kombo yok).
+##  - KAÇIŞ: tek kombo yersen (art arda 3 vuruş) ışınlanıp kaçar ve uzaktan bıçak atar; dibine girip spamlamak işe yaramaz. Tekil vuruşlar sayılmaz.
+##  - POISE: kısa sürede 3 vuruş yersen "poise" kırılır: 1.5 sn zırhlanır ve hemen karşılık verir (kaçış beklemedeyken art arda kombo yok).
 ##  - ZIRH yeteneği (kat 8+): saldırı hazırlarken vurulunca bölünmez; yalnız parry bozar.
 ##  - Duvara tırmanış, yer darbesi, dalış gibi "taahhütlü" hamlelerde zırhlıdır (vurulunca kesilmez ama hasar alır).
 ##  - Parry'yi ıskalarsan (toparlanırken) yakındaysa hemen, kısaltılmış uyarıyla cezalandırır.
@@ -70,10 +71,13 @@ const WIND_TIME := 1.4
 const POISE_LIMIT := 3
 const POISE_MEMORY := 1.6
 const POISE_ARMOR := 1.5
-## KAÇIŞ ("spam'e cevap"): art arda sersemletilirse (ESCAPE_HITS vuruş) ya da parry sersemliği bitince Gölge ışınlanır
-## ve uzaktan bıçak atar. ESCAPE_CD sn'de (bekleme çarpanıyla kısalır) en çok bir kez.
-const ESCAPE_HITS := 2
-const ESCAPE_CD := 3.4
+## KAÇIŞ ("spam'e cevap"): Gölge'ye tek kombo inerse (art arda ESCAPE_HITS vuruş, vuruşlar arası en çok COMBO_GAP sn) ya da
+## parry sersemliği bitince ışınlanır ve uzaktan bıçak atar. Tekil/ikili vuruşlar sayılmaz; zırhlıyken ya da sersemlemeden alınan
+## vuruşlar da sayılır (dibine girip spamlayan kaçamaz). Parry sersemliği ve zaman durması sırasındaki vuruşlar sayılmaz.
+## ESCAPE_CD sn'de (bekleme çarpanıyla kısalır) en çok bir kez.
+const ESCAPE_HITS := 3
+const COMBO_GAP := 1.0
+const ESCAPE_CD := 2.0
 const ESCAPE_DISTS := [400.0, 340.0, 280.0, 220.0]
 ## Oyuncu bundan uzaktaysa ve seçilecek hamle yoksa Gölge yürümek yerine (1. katta bile) bıçak fırlatır.
 const FAR_THROW_DIST := 360.0
@@ -184,6 +188,9 @@ var _counter_on := false
 var _poise_hits := 0
 var _poise_t := 0.0
 var _escape_cd := 0.0
+## Oyuncunun Gölge'ye art arda indirdiği vuruşlar (tek kombo) ve kombonun kalan süresi (her vuruş COMBO_GAP'e yeniler).
+var _chain_hits := 0
+var _chain_t := 0.0
 var _wind_used := false
 var _pending_phase := false
 
@@ -446,6 +453,15 @@ func _ai(delta: float) -> void:
 	else:
 		_run_move(delta)
 	_refresh_armor()
+
+
+## Kombo süresi sersemlik sırasında da akar (kendi sersemliği sayacı dondurmasın); zaman durunca durur.
+func _physics_process(delta: float) -> void:
+	if _chain_t > 0.0 and not TimeStop.active:
+		_chain_t -= delta
+		if _chain_t <= 0.0:
+			_chain_hits = 0
+	super._physics_process(delta)
 
 
 func _tick_timers(delta: float) -> void:
@@ -1330,17 +1346,22 @@ func on_hit_by(hitbox: Hitbox) -> bool:
 	var was_armored := armored
 	var landed := super.on_hit_by(hitbox)
 	if landed and not dead:
-		_after_hit(was_armored)
+		_after_hit(was_armored, hitbox)
 	return landed
 
 
-func _after_hit(was_armored: bool) -> void:
-	# Poise: kısa sürede 3 kez sersemletilirse 1.5 sn zırhlanır ve karşılık verir (sonsuz kombo yok).
+func _after_hit(was_armored: bool, hitbox: Hitbox) -> void:
+	# Kaçış: oyuncunun art arda vuruşları tek kombodur (zırhlı/sersemlemeyen vuruş da sayılır). Kombo tamamlanınca Gölge ışınlanır.
+	# Parry sersemliğinde ve zaman durmuşken sayılmaz; taahhütlü hamle (tırmanış, yer darbesi) kesilmez, bekleme dolana kadar sayaç birikir.
+	if hitbox != null and hitbox.faction == "player" and stun_t <= 0.0 and not TimeStop.active:
+		_chain_hits += 1
+		_chain_t = COMBO_GAP
+		if _chain_hits >= ESCAPE_HITS and _escape_cd <= 0.0 and not _committed and escape():
+			return
+	# Poise: kısa sürede 3 kez sersemletilirse 1.5 sn zırhlanır ve karşılık verir (kaçış beklemedeyken sonsuz kombo yok).
 	if not was_armored and knock_t > 0.0:
 		_poise_hits += 1
 		_poise_t = POISE_MEMORY
-		if _poise_hits >= ESCAPE_HITS and _escape_cd <= 0.0 and escape():
-			return
 		if _poise_hits >= POISE_LIMIT:
 			_poise_hits = 0
 			_armor_t = POISE_ARMOR
@@ -1413,6 +1434,8 @@ func escape() -> bool:
 	stun_t = 0.0
 	_armor_t = 0.0
 	_poise_hits = 0
+	_chain_hits = 0
+	_chain_t = 0.0
 	_escape_cd = ESCAPE_CD * _wait_mult
 	flash(Color(0.8, 0.6, 1.0), 0.25)
 	RingFx.spawn(get_parent(), global_position, Color(PURPLE, 0.9), 6.0, 60.0, 0.3)

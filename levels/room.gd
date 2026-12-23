@@ -15,6 +15,15 @@ signal cleared(room: Room)
 const ROOMS_PER_PALETTE := 3
 ## Doğma noktaları oyuncudan en az bu kadar uzakta seçilir (yeterince nokta varsa).
 const MIN_SPAWN_DISTANCE := 380.0
+## Aynı dalgadaki iki düşman birbirinin dibinde doğmaz: noktalar arasında en az bu kadar aralık aranır (yetmezse kalan en uzaklar).
+const MIN_SPAWN_GAP := 170.0
+## Oyuncunun daha az düşman doğan yanındaki noktaya verilen puan: düşmanlar iki yandan gelsin, tek sürü olmasın.
+const SPAWN_SIDE_BONUS := 140.0
+## Dalgadaki düşmanlar bu aralıkla sırayla belirir (hepsi aynı anda çıkıp tek sıra halinde koşmasın).
+const SPAWN_STAGGER := 0.22
+## Yedek doğma noktaları (dalga nokta sayısından kalabalıksa) oda uçlarına bu kadar yaklaşmaz.
+const SPARE_MARGIN_LEFT := 260.0
+const SPARE_MARGIN_RIGHT := 360.0
 const NEXT_WAVE_DELAY := 1.0
 ## Gölge'nin doğuş süresi (uzun, gösterişli).
 const BOSS_SPAWN_DELAY := 1.4
@@ -482,7 +491,7 @@ func _start_wave() -> void:
 	var wave_tuning := tuning_for_wave(wave_number - 1)
 	for i in wave.size():
 		_pending += 1
-		var m := SpawnMarker.spawn(self, points[i], wave[i], _enemies_root, SPAWN_DELAY + 0.12 * float(i))
+		var m := SpawnMarker.spawn(self, points[i], wave[i], _enemies_root, SPAWN_DELAY + SPAWN_STAGGER * float(i))
 		m.tuning = wave_tuning
 		m.meta = spawn_meta
 		if kind == FloorPlan.Kind.BOSS:
@@ -497,28 +506,99 @@ func _on_marker_finished(_enemy: Node) -> void:
 	_pending = maxi(_pending - 1, 0)
 
 
-## Doğma noktalarını (dünya koordinatı) seçer: oyuncudan uzak olanlar tercih edilir, sıra rastgele.
+## Doğma noktalarını (dünya koordinatı) seçer. Amaç sürü değil dağınıklık:
+##  - oyuncudan uzak olanlar tercih edilir (MIN_SPAWN_DISTANCE),
+##  - noktalar oda boyunca yayılır: her seçim, öncekilerden en uzak noktayı arar (MIN_SPAWN_GAP'ten yakınlar son çare),
+##  - oyuncunun iki yanından da düşman gelir (az düşman doğan yan öne geçer),
+##  - hazır noktalar yetmezse (ya da hepsi seçilenlerin dibindeyse) zemine yayılmış yedek noktalar da aday olur (üst üste yığılmaz).
+## Seçilen noktalar sırayla doğar; ardışık noktalar birbirinden uzaktır.
 func _pick_spawn_points(count: int) -> Array[Vector2]:
-	var pts: Array[Vector2] = []
-	for s in RoomLayouts.spawn_points(layout_id):
-		pts.append(to_global(s))
+	var world: Array[Vector2] = []
+	var all := RoomLayouts.spawn_points(layout_id)
+	if count <= 0 or all.is_empty():
+		return world
 	var player := get_tree().get_first_node_in_group("player") as Node2D
+	var px := NAN
+	var pool: Array[Vector2] = []
+	pool.append_array(all)
 	if player != null:
+		px = to_local(player.global_position).x
 		var far: Array[Vector2] = []
-		for p in pts:
-			if absf(p.x - player.global_position.x) >= MIN_SPAWN_DISTANCE:
+		for p in pool:
+			if absf(p.x - px) >= MIN_SPAWN_DISTANCE:
 				far.append(p)
 		if far.size() >= mini(count, 3):
-			pts = far
-	for i in range(pts.size() - 1, 0, -1):
-		var j := _rng.randi_range(0, i) if _rng != null else 0
-		var tmp := pts[i]
-		pts[i] = pts[j]
-		pts[j] = tmp
+			pool = far
 	var out: Array[Vector2] = []
-	for i in count:
-		var lap := floori(float(i) / float(pts.size()))
-		out.append(pts[i % pts.size()] + Vector2(56.0 * float(lap), 0.0))
+	var left := 0
+	var right := 0
+	var spares_added := false
+	while out.size() < count:
+		var best := -1
+		var best_score := -INF
+		for k in pool.size():
+			var score := _spawn_score(pool[k], out, px, left, right)
+			if score > best_score:
+				best_score = score
+				best = k
+		# Kalan noktaların hepsi seçilenlerin dibindeyse (ya da hiç nokta kalmadıysa) yedek noktalar da adaydır.
+		if (best < 0 or best_score < 0.0) and not spares_added:
+			spares_added = true
+			pool.append_array(_spare_spawn_points(px))
+			continue
+		if best < 0:
+			break
+		var pick := pool[best]
+		pool.remove_at(best)
+		if not is_nan(px):
+			if pick.x < px:
+				left += 1
+			else:
+				right += 1
+		out.append(pick)
+	# Son çare (hiç yedek nokta çıkmadıysa): noktaları kaydırarak yeniden kullan.
+	var n := all.size()
+	var extra := 0
+	while out.size() < count:
+		var lap := 1 + floori(float(extra) / float(n))
+		out.append(all[extra % n] + Vector2(MIN_SPAWN_GAP * 0.5 * float(lap), 0.0))
+		extra += 1
+	for p in out:
+		world.append(to_global(p))
+	return world
+
+
+## Bir noktanın puanı (yüksek = daha iyi): önceki seçimlerden uzaklık (en yakınına göre), az düşman doğan yan, küçük bir rastgelelik.
+func _spawn_score(p: Vector2, chosen: Array[Vector2], px: float, left: int, right: int) -> float:
+	var gap := 700.0
+	for o in chosen:
+		gap = minf(gap, absf(p.x - o.x) + 0.35 * absf(p.y - o.y))
+	var score := gap
+	if gap < MIN_SPAWN_GAP:
+		score -= 2000.0  # dip dibe doğma: yalnızca başka nokta kalmadıysa
+	if not is_nan(px) and left != right and (p.x < px) == (left < right):
+		score += SPAWN_SIDE_BONUS
+	if _rng != null:
+		score += _rng.randf() * 60.0
+	return score
+
+
+## Yedek doğma noktaları: odanın zemininde MIN_SPAWN_GAP/2 aralıklı ızgara (havuz, oda uçları ve — oyuncu varsa — oyuncunun dibi hariç).
+## Elle yerleştirilmiş noktalar tükenince ya da hepsi seçilenlerin dibinde kalınca devreye girer; kalabalık dalga da yayılsın.
+func _spare_spawn_points(px: float) -> Array[Vector2]:
+	var out: Array[Vector2] = []
+	var w := RoomLayouts.width_of(layout_id)
+	var pools := RoomLayouts.pools_for_floor(layout_id, floor_no)
+	var x := SPARE_MARGIN_LEFT
+	while x <= w - SPARE_MARGIN_RIGHT:
+		var ok := is_nan(px) or absf(x - px) >= MIN_SPAWN_DISTANCE
+		for pl in pools:
+			if absf(x - float(pl[0])) < float(pl[1]) * 0.5 + 60.0:
+				ok = false
+				break
+		if ok:
+			out.append(Vector2(x, ground_at(x)))
+		x += MIN_SPAWN_GAP * 0.5
 	return out
 
 

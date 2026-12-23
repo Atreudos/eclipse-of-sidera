@@ -194,6 +194,8 @@ func _run_all() -> void:
 		"burc_dusmanlar": _test_zodiac_enemies,
 		"burc_farkli": _test_distinct_enemies,
 		"umbra_kacis": _test_umbra_escape,
+		"umbra_kombo_kacis": _test_umbra_combo_escape,
+		"doga_dagilimi": _test_spawn_spread,
 		"son_kapanis": _test_epilogue,
 		"hikaye_sahne": _test_story_scene,
 		"zirve": _test_zirve,
@@ -8506,16 +8508,20 @@ func _test_umbra_escape() -> void:
 	check(evs[0] == 0 and u.knock_t > 0.0, "ilk vuruş: ışınlanma yok, sersemler")
 	u.knock_t = 0.0
 	u.on_hit_by(_player_hitbox(p, u.global_position + Vector2(-30.0, 0.0)))
-	check(evs[0] == 1, "ikinci hızlı vuruş: Gölge ışınlandı")
+	check(evs[0] == 0, "ikinci vuruş: tekil/ikili vuruşlar kombo sayılmaz, ışınlanma yok")
+	u.knock_t = 0.0
+	u.on_hit_by(_player_hitbox(p, u.global_position + Vector2(-30.0, 0.0)))
+	check(evs[0] == 1, "üçüncü hızlı vuruş (kombo tamam): Gölge ışınlandı")
 	var dist := absf(u.global_position.x - p.global_position.x)
 	check(dist >= 220.0 and absf(u.global_position.x - x0) > 100.0, "ışınlanma oyuncudan uzağa (%d px)" % int(dist))
 	check(u.knock_t <= 0.0 and u.stun_t <= 0.0 and u.current_move == UmbraKit.Move.THROW, "sersemlik silindi, hemen uzaktan atış hazırlığı")
-	check(u._escape_cd > 2.0, "kaçışın beklemesi var (spam'de sürekli ışınlanmaz)")
-	u.knock_t = 0.0
-	u.on_hit_by(_player_hitbox(p, u.global_position + Vector2(-30.0, 0.0)))
-	u.knock_t = 0.0
-	u.on_hit_by(_player_hitbox(p, u.global_position + Vector2(-30.0, 0.0)))
+	check(u._escape_cd > 1.5 and u._chain_hits == 0, "kaçışın beklemesi var (spam'de sürekli ışınlanmaz), kombo sayacı sıfırlandı")
+	for k in 3:
+		u.knock_t = 0.0
+		u.on_hit_by(_player_hitbox(p, u.global_position + Vector2(-30.0, 0.0)))
 	check(evs[0] == 1, "bekleme sürerken tekrar ışınlanmaz")
+	u._armor_t = 0.0
+	u._force_melee = false
 	# Atış gerçekten çıkar
 	u.knock_t = 0.0
 	u.stun_t = 0.0
@@ -8559,6 +8565,153 @@ func _test_umbra_escape() -> void:
 			break
 	check(thrown, "uzaktaki oyuncuya yürümek yerine bıçak atar (1. kat, hamle listesi boş olsa da)")
 	f.queue_free()
+
+
+func _hit_umbra(p: Player, u: Umbra) -> void:
+	u.on_hit_by(_player_hitbox(p, u.global_position + Vector2(-30.0, 0.0)))
+
+
+## Gölge'nin dibine girip spamlayan kaçamaz: art arda 3 vuruş tek kombodur ve ışınlandırır (zırhlı/sersemlemeyen vuruş da sayılır);
+## tekil ya da kopuk vuruşlar, parry sersemliği sırasındaki vuruşlar sayılmaz; taahhütlü hamle kesilmez ama sayaç birikir.
+func _test_umbra_combo_escape() -> void:
+	await _new_world("Gölge: tek kombo yiyince ışınlanır (tekil/kopuk vuruşlar sayılmaz, zırhlı vuruşlar sayılır)")
+	var p := _spawn_player(700.0)
+	await _frames(3)
+	var u := _spawn_umbra(780.0, 1)
+	u._escape_cd = 0.0
+	await _frames(5)
+	var n := [0]
+	u.escaped.connect(func() -> void: n[0] += 1)
+	# Tekil vuruşlar: her biri COMBO_GAP'ten uzun aralıkla -> sayaç hep sıfırdan başlar, ışınlanma yok
+	for k in 3:
+		_hit_umbra(p, u)
+		check(u._chain_hits == 1, "kopuk vuruş %d: kombo sayacı 1" % (k + 1))
+		u.knock_t = 0.0
+		await _frames(70)
+	check(n[0] == 0 and u._chain_hits == 0, "kopuk vuruşlar kombo değil: ışınlanma yok, sayaç süre dolunca sıfırlandı")
+	# Tek kombo: hızlı 3 vuruş -> ışınlanır, oyuncudan uzağa, uzaktan atışa geçer
+	for k in 3:
+		_hit_umbra(p, u)
+		u.knock_t = 0.0
+	check(n[0] == 1, "hızlı 3 vuruş (tek kombo): Gölge ışınlandı")
+	check(absf(u.global_position.x - p.global_position.x) >= 220.0 and u.current_move == UmbraKit.Move.THROW, "oyuncudan uzağa ışınlandı, uzaktan atış başladı")
+	check(u._chain_hits == 0 and u._escape_cd > 1.5, "kaçıştan sonra sayaç sıfır, bekleme var")
+	# Zırhlı (sersemlemeyen) vuruşlar da kombo sayılır: dibine girip spamlayan, zırhlı Gölge'den de kaçamaz
+	await _frames(5)
+	u._escape_cd = 0.0
+	u._cancel_move()
+	u._armor_t = 5.0
+	await _frames(2)
+	check(u.armored, "ön koşul: Gölge zırhlı")
+	for k in 3:
+		_hit_umbra(p, u)
+	check(n[0] == 2 and u._armor_t == 0.0, "zırhlı Gölge de 3 vuruşluk kombodan sonra ışınlandı (zırh düştü)")
+	# Parry sersemliği sırasındaki vuruşlar kombo sayılmaz (parry'nin ödülü bozulmaz)
+	await _frames(5)
+	u._escape_cd = 0.0
+	u._cancel_move()
+	u.stun(2.0)
+	for k in 3:
+		_hit_umbra(p, u)
+	check(n[0] == 2 and u._chain_hits == 0 and u.is_stunned(), "sersemliğin içindeki vuruşlar sayılmaz, ışınlanma yok")
+	u.stun_t = 0.0
+	u.knock_t = 0.0
+	# Taahhütlü hamle (tırmanış, yer darbesi) kesilmez; sayaç birikir, hamle bitince ilk vuruşta ışınlanır
+	u._escape_cd = 0.0
+	u._committed = true
+	for k in 3:
+		_hit_umbra(p, u)
+		u.knock_t = 0.0
+	check(n[0] == 2 and u._chain_hits >= 3, "taahhütlü hamlede ışınlanma yok, sayaç birikti")
+	u._committed = false
+	_hit_umbra(p, u)
+	check(n[0] == 3, "hamle bitince bir sonraki vuruşta ışınlandı")
+	u.queue_free()
+	await _frames(3)
+
+
+## Doğma noktaları sürü olmaz: dalgadaki düşmanlar oda boyunca yayılır, dip dibe doğmaz, oyuncunun iki yanından gelir.
+func _test_spawn_spread() -> void:
+	await _new_world("Doğma noktaları: dağınık, dip dibe değil, iki yandan")
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 11
+	check(Room.SPAWN_STAGGER >= 0.2 and Room.MIN_SPAWN_GAP >= 150.0, "doğuşlar sırayla (>= 0.2 sn), noktalar en az 150 px arayla aranır")
+	var p := _spawn_player(300.0)
+	var layouts_seen := 0
+	var tight := 0
+	var tight_info := ""
+	var dup := 0
+	var dup_info := ""
+	var one_sided := 0
+	var near_player := 0
+	var near_info := ""
+	var short_count := 0
+	for id in RoomLayouts.ids():
+		var w := RoomLayouts.width_of(str(id))
+		if w < 1800.0 or RoomLayouts.spawn_points(str(id)).size() < 5:
+			continue
+		layouts_seen += 1
+		var room := Room.new()
+		room.layout_id = str(id)
+		room._rng = rng
+		_world.add_child(room)
+		room.set_process(false)
+		for pos_x in [300.0, w * 0.5]:
+			p.global_position.x = pos_x
+			for count in [3, 4, 6]:
+				var pts := room._pick_spawn_points(count)
+				if pts.size() != count:
+					short_count += 1
+					continue
+				var min_gap := 99999.0
+				var left := 0
+				var right := 0
+				var far_n := 0
+				for sp in RoomLayouts.spawn_points(str(id)):
+					if absf(sp.x - pos_x) >= Room.MIN_SPAWN_DISTANCE:
+						far_n += 1
+				for i in pts.size():
+					if far_n >= mini(count, 3) and absf(pts[i].x - pos_x) < Room.MIN_SPAWN_DISTANCE - 1.0:
+						near_player += 1
+						near_info += " %s(x%d,n%d:%d)" % [id, int(pos_x), count, int(pts[i].x)]
+					if pts[i].x < pos_x:
+						left += 1
+					else:
+						right += 1
+					for j in range(i + 1, pts.size()):
+						var d := absf(pts[i].x - pts[j].x)
+						min_gap = minf(min_gap, d)
+						if d < 30.0 and absf(pts[i].y - pts[j].y) < 30.0:
+							dup += 1
+							dup_info += " %s(x%d,n%d:%d)" % [id, int(pos_x), count, int(pts[i].x)]
+				if count <= 4 and min_gap < Room.MIN_SPAWN_GAP * 0.6:
+					tight += 1
+					tight_info += " %s(x%d,n%d:%d)" % [id, int(pos_x), count, int(min_gap)]
+				if pos_x > 600.0 and count >= 4 and (left == 0 or right == 0):
+					one_sided += 1
+		room.queue_free()
+	check(layouts_seen >= 8, "yeterince yerleşim denendi (%d)" % layouts_seen)
+	check(short_count == 0, "her dalga için istenen sayıda nokta döner")
+	check(dup == 0, "iki düşman aynı noktada doğmaz:%s" % dup_info)
+	check(near_player == 0, "yeterli uzak nokta varken hiçbiri oyuncunun dibinde doğmaz:%s" % near_info)
+	check(one_sided == 0, "oyuncu ortadayken düşmanlar iki yandan gelir (tek yanlı sürü yok)")
+	check(tight == 0, "3-4 kişilik dalgada noktalar birbirinden >= %d px uzak:%s" % [int(Room.MIN_SPAWN_GAP * 0.6), tight_info])
+	# Aynı kurulumda eski davranış (kaydırmasız yeniden kullanım) yok: kalabalık dalga (10 kişi) noktaları üst üste yığmaz
+	var arena := Room.new()
+	arena.layout_id = RoomLayouts.ARENA_ID
+	arena._rng = rng
+	_world.add_child(arena)
+	arena.set_process(false)
+	p.global_position.x = 1200.0
+	var many := arena._pick_spawn_points(12)
+	var stacked := 0
+	for i in many.size():
+		for j in range(i + 1, many.size()):
+			if absf(many[i].x - many[j].x) < 30.0 and absf(many[i].y - many[j].y) < 30.0:
+				stacked += 1
+	check(many.size() == 12 and stacked == 0, "12 kişilik dalga: hiçbiri bir diğerinin üstünde doğmaz (%d çakışma)" % stacked)
+	arena.queue_free()
+	await _frames(2)
 
 
 ## Oyun sonu: sona göre kapanış kartları (E ile geçilir), sonra "SON: ..." başlıklı özet; hikâyesiz koşuda kart yok.
